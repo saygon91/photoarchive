@@ -2,11 +2,9 @@
 # На macOS проект проверяется локально.
 name: check
 
+# Запуск только вручную (вкладка Actions → check → Run workflow): 02.12.2026 в 17:50 у организации
+# закончился лимит GitHub Actions, и задания при пуше перестали стартовать.
 on:
-  push:
-    paths:
-      - "Everyday/**"
-      - ".github/workflows/check.yml"
   workflow_dispatch:
 
 jobs:
