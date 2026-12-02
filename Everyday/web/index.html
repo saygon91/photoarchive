@@ -15,7 +15,13 @@
       <p>Подготовка фотодокументов к архивному хранению</p>
     </div>
   </div>
-  <div class="session" id="sessionInfo"></div>
+  <div class="head-right">
+    <div class="session" id="sessionInfo"></div>
+    <div class="lang" role="group" aria-label="Язык интерфейса · Интерфейс тілі">
+      <button type="button" data-lang="ru" class="keep">РУС</button>
+      <button type="button" data-lang="kz" class="keep">ҚАЗ</button>
+    </div>
+  </div>
 </header>
 
 <nav class="steps" id="steps" aria-label="Шаги работы">
@@ -88,6 +94,7 @@
 </div>
 
 <div id="toast" role="status" aria-live="polite"></div>
+<script src="/static/kz.js"></script>
 <script src="/static/app.js"></script>
 </body>
 </html>

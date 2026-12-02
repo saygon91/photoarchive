@@ -613,7 +613,8 @@ function renderRename() {
         </tbody></table></div>
       <div class="card confirm">
         <label class="check"><input type="checkbox" id="confirmRename" ${R.confirmed ? 'checked' : ''}>
-          Я проверил(а) таблицу и подтверждаю копирование ${filesWord(plan.length)} под новыми именами</label>
+          Я проверил(а) таблицу и подтверждаю копирование под новыми именами</label>
+        <p><b>Файлов: ${num(plan.length)}</b></p>
         <p class="muted">Папка назначения: <code>${esc(R.folder)}</code>. Существующие файлы не перезаписываются.</p>
         <button class="btn primary big" data-act="rename-execute" ${R.confirmed ? '' : 'disabled'}>Скопировать с новыми именами</button>
       </div>` : ''}
@@ -665,6 +666,11 @@ function renderRegistry() {
 
 // ---------- события ----------
 document.addEventListener('click', (event) => {
+  const langButton = event.target.closest('[data-lang]');
+  if (langButton) {
+    if (langButton.dataset.lang !== window.FA_LANG) window.FA_SET_LANG(langButton.dataset.lang);
+    return;
+  }
   const el = event.target.closest('button, a, [data-close]');
   if (!el) {
     if (event.target.classList.contains('overlay')) event.target.hidden = true;
@@ -698,7 +704,7 @@ document.addEventListener('click', (event) => {
         toast('Экземпляр выбран, остальные экземпляры группы исключены. Действие можно отменить.');
       });
     case 'accept-all':
-      if (!window.confirm(`В группах без решения (${openGroups()}) будет оставлен рекомендованный экземпляр, остальные экземпляры будут исключены из подборки. Файлы не удаляются, действие можно отменить. Продолжить?`)) return;
+      if (!window.confirm(L(`В группах без решения (${openGroups()}) будет оставлен рекомендованный экземпляр, остальные экземпляры будут исключены из подборки. Файлы не удаляются, действие можно отменить. Продолжить?`))) return;
       return guard(async () => {
         const data = await api('/api/groups/accept', { method: 'POST' });
         applySnapshot(data);
@@ -786,6 +792,7 @@ $('#lbNext').addEventListener('click', () => stepView(1));
 
 // ---------- запуск ----------
 (async function boot() {
+  $$('[data-lang]').forEach((b) => b.classList.toggle('on', b.dataset.lang === window.FA_LANG));
   try {
     S.boot = await api('/api/state');
     S.session = S.boot.session;

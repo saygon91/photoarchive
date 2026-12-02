@@ -30,6 +30,11 @@ small, .small { font-size: .85rem; }
   place-items: center; font: 700 1.15rem Georgia, serif; border-bottom: 4px solid var(--gold); }
 .top h1 { font-size: 1.5rem; }
 .top p { margin: 0; opacity: .85; font-size: .92rem; }
+.head-right { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
+.lang { display: flex; border: 1px solid rgba(255, 255, 255, .6); border-radius: 8px; overflow: hidden; }
+.lang button { font: inherit; font-weight: 700; font-size: .85rem; padding: .35rem .7rem; border: 0;
+  background: transparent; color: #fff; cursor: pointer; }
+.lang button.on { background: #fff; color: var(--accent); }
 .session { display: flex; align-items: center; gap: .7rem; font-size: .9rem; }
 
 .steps { display: flex; gap: .4rem; padding: .7rem 1.5rem; background: #fff; border-bottom: 1px solid var(--line);
