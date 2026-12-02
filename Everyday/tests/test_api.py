@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import socket
+from pathlib import Path
 import threading
 import time
 import urllib.error
@@ -202,7 +203,7 @@ def test_full_cycle_by_folder_path(server, samples):
     status, body = call(base, f"/api/download/{reg['csv']}")
     assert status == 200 and body.startswith(b"\xef\xbb\xbf") and b"F708_OP1_D25_001.jpg" in body
     assert call(base, "/api/download/session.db")[0] == 404
-    session = next(output.iterdir())
+    session = Path(snap["session"]["folder"])  # папка именно этой сессии: в output есть и другие
     assert sorted(p.name for p in (session / "renamed").iterdir()) == [
         "F708_OP1_D25_001.jpg", "F708_OP1_D25_002.png", "F708_OP1_D25_003.png"]
     assert tree_digest(samples) == before  # исходная папка не изменилась
