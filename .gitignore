@@ -1,0 +1,21 @@
+# Секреты: ключи API держим только в .env
+.env
+.env.*
+!.env.example
+
+# Зависимости и сборка
+node_modules/
+dist/
+build/
+.next/
+.turbo/
+.vite/
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Локальное
+.DS_Store
+*.log
+.claude/settings.local.json

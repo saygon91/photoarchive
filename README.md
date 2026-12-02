@@ -1,2 +1,16 @@
-# hack-d650dccb-saygon-dev
-Hackathon team repository for Saygon.dev
+# Saygon.dev — Claude Code Build Day Astana
+
+Репозиторий команды Saygon.dev на хакатоне Claude Code Build Day Astana, 2 декабря 2026 года.
+
+Каждый проект лежит в папке с названием своего трека: `Delight`, `Breakthrough` или `Everyday`.
+В папке проекта есть свой README: что делает решение, как установить, запустить и проверить.
+
+## Проекты
+
+| Трек | Папка | Проект | Что делает |
+|---|---|---|---|
+| — | — | — | появится после выбора трека и кейса |
+
+## Ключи
+
+Ключи API в репозитории не хранятся. Образец переменных — в `.env.example`.
