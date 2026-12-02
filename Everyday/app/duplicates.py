@@ -29,6 +29,29 @@ def dhash(gray: Image.Image) -> str:
     return f"{value:016x}"
 
 
+def signature(gray: Image.Image) -> str:
+    """Уменьшенная копия 16×16 (256 значений яркости) для сверки участков двух снимков."""
+    small = gray.convert("L").resize((16, 16), Image.Resampling.BOX)
+    return small.tobytes().hex()
+
+
+def parts_match(a: dict, b: dict) -> float:
+    """Доля совпавших участков двух снимков (0–1). Оборванная серая часть кадра не учитывается.
+
+    Нужна для пар, где часть кадра испорчена (блик, обрыв): остальная картинка совпадает,
+    хотя dHash из-за дефекта расходится сильнее обычного.
+    """
+    if not a.get("sig") or not b.get("sig"):
+        return 0.0
+    rows = 16 - max(int(np.ceil(16 * (a.get("lost_share") or 0.0))),
+                    int(np.ceil(16 * (b.get("lost_share") or 0.0))))
+    if rows < 6:
+        return 0.0
+    first = np.frombuffer(bytes.fromhex(a["sig"]), dtype=np.uint8).astype(np.int16).reshape(16, 16)
+    second = np.frombuffer(bytes.fromhex(b["sig"]), dtype=np.uint8).astype(np.int16).reshape(16, 16)
+    return float((np.abs(first[:rows] - second[:rows]) < 10).mean())
+
+
 def hamming(a: str, b: str) -> int:
     return (int(a, 16) ^ int(b, 16)).bit_count()
 
@@ -60,8 +83,12 @@ def group_exact(files: list[dict]) -> list[list[int]]:
     return sorted((sorted(ids) for ids in by_hash.values() if len(ids) > 1), key=lambda g: g[0])
 
 
-def group_similar(files: list[dict], max_distance: int) -> list[list[int]]:
+def group_similar(files: list[dict], max_distance: int, extra: int = 8,
+                  min_match: float = 0.5) -> list[list[int]]:
     """Группы визуально похожих снимков: расстояние Хэмминга между dHash не больше порога.
+
+    Пары чуть дальше порога (до порог + extra) тоже объединяются, если у них совпадает
+    не меньше половины участков кадра (parts_match) — так находятся копии с бликом или обрывом.
 
     Группа, где все файлы побайтно одинаковы, сюда не попадает — это точные дубликаты.
     """
@@ -82,6 +109,11 @@ def group_similar(files: list[dict], max_distance: int) -> list[list[int]]:
         close &= ~weak | (np.abs(brightness[i + 1:] - brightness[i]) <= 12.0)
         for j in np.nonzero(close)[0]:
             uf.union(ids[i], ids[i + 1 + int(j)])
+        if extra > 0:
+            for j in np.nonzero((dist > max_distance) & (dist <= max_distance + extra) & ~weak)[0]:
+                other = items[i + 1 + int(j)]
+                if parts_match(items[i], other) >= min_match:
+                    uf.union(ids[i], other["id"])
     groups: dict[int, list[int]] = {}
     for fid in ids:
         groups.setdefault(uf.find(fid), []).append(fid)

@@ -107,6 +107,7 @@ def snapshot(storage: Storage) -> dict:
     files = storage.files()
     for f in files:
         f.pop("src_path", None)
+        f.pop("sig", None)
         f["category_title"] = category_title(f["category"]) if f["status"] == "ok" else "Ошибка обработки"
     return {"session": session_info(storage), "files": files, "stats": statistics(files),
             "groups": build_groups(files),

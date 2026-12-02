@@ -19,22 +19,25 @@ EDGE_STEP = 24.0       # перепад яркости, с которого пи
 
 # direction: "low" — плохо, когда значение меньше порога; "high" — когда больше.
 THRESHOLDS: dict[str, dict] = {
-    "brightness_low": {"metric": "brightness", "direction": "low", "warn": 70.0, "bad": 45.0,
+    "brightness_low": {"metric": "brightness", "direction": "low", "warn": 80.0, "bad": 66.0,
                        "title": "Средняя яркость: слишком тёмный снимок", "unit": "0–255"},
     "dark_share": {"metric": "dark_share", "direction": "high", "warn": 0.40, "bad": 0.65,
                    "title": "Доля очень тёмных точек (темнее 16)", "unit": "доля 0–1"},
     "brightness_high": {"metric": "brightness", "direction": "high", "warn": 190.0, "bad": 215.0,
                         "title": "Средняя яркость: слишком светлый снимок", "unit": "0–255"},
-    "bright_share": {"metric": "bright_share", "direction": "high", "warn": 0.35, "bad": 0.60,
+    "bright_share": {"metric": "bright_share", "direction": "high", "warn": 0.35, "bad": 0.50,
                      "title": "Доля пересвеченных точек (светлее 240)", "unit": "доля 0–1"},
-    "sharpness": {"metric": "sharpness", "direction": "low", "warn": 120.0, "bad": 40.0,
+    "sharpness": {"metric": "sharpness", "direction": "low", "warn": 60.0, "bad": 20.0,
                   "title": "Резкость (чем меньше, тем сильнее размытие)", "unit": "условные единицы"},
     "contrast": {"metric": "contrast", "direction": "low", "warn": 22.0, "bad": 9.0,
                  "title": "Разброс яркости (однотонность)", "unit": "0–127"},
     "edges": {"metric": "edges", "direction": "low", "warn": 0.020, "bad": 0.004,
               "title": "Доля точек на границах объектов (детальность)", "unit": "доля 0–1"},
+    "lost": {"metric": "lost_share", "direction": "high", "warn": 0.02, "bad": 0.05,
+             "title": "Доля кадра снизу, залитая одним цветом (обрыв изображения)", "unit": "доля 0–1"},
 }
 
+SIMILAR_EXTRA = 8      # запас к порогу для пар, прошедших проверку по совпадению участков
 SIMILAR_DISTANCE = 10  # расстояние Хэмминга между 64-битными dHash, до которого снимки считаются похожими
 
 CATEGORY_TITLES = {
@@ -57,6 +60,8 @@ REASONS = {
     "contrast": ("Малый разброс яркости: изображение близко к однотонному",
                  "Почти однотонное изображение"),
     "edges": ("Мало выраженных деталей", "Отсутствуют выраженные детали"),
+    "lost": ("Узкая полоса внизу кадра залита одним цветом: возможно, изображение оборвано",
+             "Нижняя часть кадра не содержит изображения: файл, вероятно, повреждён"),
 }
 
 

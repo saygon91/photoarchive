@@ -132,7 +132,7 @@ def open_rgb(path: Path, max_side: int | None = None) -> tuple[Image.Image, dict
     try:
         img = Image.open(path)
     except UnidentifiedImageError:
-        raise ImageProblem("Файл не является изображением или его формат не поддерживается")
+        raise ImageProblem("Файл повреждён или не является изображением: формат не распознаётся")
     except FileNotFoundError:
         raise ImageProblem("Файл не найден: возможно, его переместили после начала работы")
     except PermissionError:
@@ -183,7 +183,16 @@ def measure(gray: np.ndarray) -> dict:
         "contrast": float(g.std()),
         "sharpness": 0.0,
         "edges": 0.0,
+        "lost_share": 0.0,
     }
+    # Оборванный JPEG декодер дорисовывает ровной серой заливкой: считаем однотонные строки снизу.
+    flat_rows = 0
+    for value in g.std(axis=1)[::-1]:
+        if value >= 2.0:
+            break
+        flat_rows += 1
+    if flat_rows < g.shape[0]:
+        result["lost_share"] = flat_rows / g.shape[0]
     if g.shape[0] >= 3 and g.shape[1] >= 3:
         center = g[1:-1, 1:-1]
         laplacian = g[:-2, 1:-1] + g[2:, 1:-1] + g[1:-1, :-2] + g[1:-1, 2:] - 4.0 * center
@@ -228,6 +237,8 @@ def classify(metrics: dict, thresholds: dict) -> tuple[int, list[dict]]:
                 "key": key, "level": level, "text": REASONS[key][level - 1],
                 "detail": f"значение {_fmt(value)} {sign} порога {_fmt(limit)}",
             }
+            if key == "lost":
+                found[key]["text"] += f" (около {round(value * 100)} % высоты)"
     # Одна причина на явление: из пары «средняя яркость / доля точек» остаётся более сильная.
     for a, b in (("brightness_low", "dark_share"), ("brightness_high", "bright_share")):
         if a in found and b in found:

@@ -5,7 +5,7 @@ from PIL import Image
 
 def test_samples_cover_required_cases(samples):
     names = {p.relative_to(samples).as_posix() for p in samples.rglob("*") if p.is_file()}
-    assert len(names) >= 25
+    assert len(names) >= 27
     for must in ("IMG_1025.jpg", "blur_strong.jpg", "dark_room.jpg", "overexposed.jpg",
                  "flat_gray.png", "копии/KOPIYA_bez_nazvaniya.jpg", "IMG_1025_small.jpg",
                  "broken_truncated.jpg", "скан 14 (финал).tif", "Photo_001.png"):

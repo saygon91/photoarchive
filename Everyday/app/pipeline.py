@@ -13,8 +13,8 @@ from pathlib import Path
 from typing import Callable
 
 from .analysis import ImageProblem, analyse_image, classify, open_rgb, shrink
-from .config import ANALYSIS_SIDE, OUTPUT_DIR, THUMB_SIDE
-from .duplicates import dhash, group_exact, group_similar, sha256_file
+from .config import ANALYSIS_SIDE, OUTPUT_DIR, SIMILAR_EXTRA, THUMB_SIDE
+from .duplicates import dhash, group_exact, group_similar, sha256_file, signature
 from .storage import Storage
 
 SKIP_NAMES = {"thumbs.db", "desktop.ini", "ehthumbs.db"}
@@ -102,7 +102,7 @@ def process_file(storage: Storage, row: dict) -> None:
             status="ok", error=None, format=info["format"], pil_format=info["pil_format"],
             width=info["width"], height=info["height"], mode=info["mode"], frames=info["frames"],
             author=info["author"], shot_date=info["shot_date"], camera=info["camera"],
-            dhash=dhash(gray), **metrics)
+            dhash=dhash(gray), sig=signature(gray), **metrics)
     except ImageProblem as problem:
         fields.update(status="error", error=str(problem))
     except MemoryError:
@@ -130,7 +130,7 @@ def recompute(storage: Storage) -> None:
         for fid in group:
             exact[fid] = number
     similar = {f["id"]: None for f in files}
-    for number, group in enumerate(group_similar(files, settings["similar_distance"]), start=1):
+    for number, group in enumerate(group_similar(files, settings["similar_distance"], SIMILAR_EXTRA), start=1):
         for fid in group:
             similar[fid] = number
     storage.update_many("exact_group", exact)

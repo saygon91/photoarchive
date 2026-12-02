@@ -89,8 +89,8 @@ def make_samples(out: Path) -> list[tuple[str, str]]:
     scene(4).save(out / "скан 14 (финал).tif", compression="tiff_lzw")
     note("скан 14 (финал).tif", "без замечаний, формат TIFF, кириллица и пробелы в имени")
 
-    scene(5).filter(ImageFilter.GaussianBlur(1.3)).save(out / "встреча_нерезко.jpeg", quality=90)
-    note("встреча_нерезко.jpeg", "недостаточная резкость")
+    scene(5).filter(ImageFilter.GaussianBlur(1.0)).save(out / "встреча_нерезко.jpeg", quality=90)
+    note("встреча_нерезко.jpeg", "недостаточная резкость — требует проверки")
 
     scene(6).filter(ImageFilter.GaussianBlur(9)).save(out / "blur_strong.jpg", quality=90)
     note("blur_strong.jpg", "сильное размытие — категория 3")
@@ -98,7 +98,7 @@ def make_samples(out: Path) -> list[tuple[str, str]]:
     adjust(scene(7), gain=0.10).save(out / "dark_room.jpg", quality=90)
     note("dark_room.jpg", "недостаточная яркость — категория 3")
 
-    adjust(scene(8), gain=0.42).save(out / "dim.jpg", quality=90)
+    adjust(scene(8), gain=0.56).save(out / "dim.jpg", quality=90)
     note("dim.jpg", "тёмный снимок — требует проверки")
 
     adjust(scene(9), gain=1.6, offset=150).save(out / "overexposed.jpg", quality=90)
@@ -161,8 +161,21 @@ def make_samples(out: Path) -> list[tuple[str, str]]:
     scene(18, (320, 240)).save(out / "small_320.jpg", quality=85)
     note("small_320.jpg", "малое разрешение 320×240")
 
-    scene(19).save(out / "вложенная" / "папка" / "DSC_0001.JPG", quality=92)
+    s19 = scene(19)
+    s19.save(out / "вложенная" / "папка" / "DSC_0001.JPG", quality=92)
     note("вложенная/папка/DSC_0001.JPG", "файл во вложенной папке: найден при обходе")
+
+    cut = np.asarray(s19).copy()
+    cut[int(cut.shape[0] * 0.6):] = 128  # так выглядит оборванный JPEG: низ залит серым
+    Image.fromarray(cut).save(out / "obryv_DSC_0001.jpg", quality=92)
+    note("obryv_DSC_0001.jpg", "нижние 40 % кадра залиты серым — категория 3; похож на DSC_0001.JPG")
+
+    glare = np.asarray(scene(3, (1200, 900))).astype(np.float32)
+    yy, xx = np.mgrid[0:900, 0:1200]
+    spot = np.exp(-(((xx - 420) / 170.0) ** 2 + ((yy - 380) / 150.0) ** 2))[..., None]
+    Image.fromarray(np.clip(glare + 330 * spot, 0, 255).astype(np.uint8)).save(
+        out / "Photo_001_blik.jpg", quality=90)
+    note("Photo_001_blik.jpg", "копия Photo_001.png с бликом: попадает в одну группу похожих")
     return notes
 
 

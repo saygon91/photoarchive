@@ -37,8 +37,8 @@ def by_path(storage) -> dict:
 def test_all_files_counted_and_progress_reported(session, samples):
     storage, _, progress = session
     files = storage.files()
-    assert len(files) == 25
-    assert progress[-1] == (25, 25)
+    assert len(files) == 27
+    assert progress[-1] == (27, 27)
     assert "вложенная/папка/DSC_0001.JPG" in by_path(storage)
 
 
@@ -50,7 +50,7 @@ def test_broken_files_do_not_stop_processing(session):
     assert "обрываются" in errors["broken_truncated.jpg"]
     assert "не является изображением" in errors["not_a_photo.jpg"]
     assert "пустой" in errors["empty.png"]
-    assert sum(1 for f in files.values() if f["status"] == "ok") == 22
+    assert sum(1 for f in files.values() if f["status"] == "ok") == 24
     assert all(f["status"] != "pending" for f in files.values())
 
 
@@ -88,8 +88,13 @@ def test_quality_categories(session):
         assert files[name]["category"] == 3, name
         keys = {r["key"] for r in files[name]["reasons"]}
         assert key in keys or {"dark_share", "bright_share"} & keys, (name, keys)
-    assert files["dim.jpg"]["category"] >= 2
-    assert files["встреча_нерезко.jpeg"]["category"] >= 2
+    assert files["dim.jpg"]["category"] == 2
+    assert files["встреча_нерезко.jpeg"]["category"] == 2
+    # оборванное изображение: низ кадра залит серым
+    cut = files["obryv_DSC_0001.jpg"]
+    assert cut["category"] == 3 and 0.38 < cut["lost_share"] < 0.42
+    assert "lost" in {r["key"] for r in cut["reasons"]}
+    assert files["IMG_1025.jpg"]["lost_share"] == 0
 
 
 def test_metadata_from_exif(session):
@@ -107,7 +112,11 @@ def test_exact_and_similar_groups(session):
     assert files["DSC_4587.jpg"]["exact_group"] is None
     assert files["IMG_1025_small.jpg"]["similar_group"] == original["similar_group"] is not None
     assert files["DSC_4587_edit.jpg"]["similar_group"] == files["DSC_4587.jpg"]["similar_group"] is not None
-    assert files["Photo_001.png"]["similar_group"] is None
+    # копии с дефектом (блик, обрыв) находятся по совпадению остальных участков кадра
+    assert files["Photo_001_blik.jpg"]["similar_group"] == files["Photo_001.png"]["similar_group"] is not None
+    assert files["obryv_DSC_0001.jpg"]["similar_group"] == \
+        files["вложенная/папка/DSC_0001.JPG"]["similar_group"] is not None
+    assert files["скан 14 (финал).tif"]["similar_group"] is None
 
 
 def test_nothing_is_decided_automatically(session):
@@ -131,21 +140,21 @@ def test_similar_threshold_is_respected():
         {"id": 2, "status": "ok", "dhash": "000000000000000f", "sha256": "b", "brightness": 100, "contrast": 40},
         {"id": 3, "status": "ok", "dhash": "ffffffffffffffff", "sha256": "c", "brightness": 100, "contrast": 40},
     ]
-    assert group_similar(files, 4) == [[1, 2]]
-    assert group_similar(files, 3) == []
+    assert group_similar(files, 4, extra=0) == [[1, 2]]
+    assert group_similar(files, 3, extra=0) == []
 
 
 def test_thresholds_change_category(session):
     storage = session[0]
     settings = default_settings()
     category, reasons = classify({"brightness": 120, "dark_share": 0, "bright_share": 0,
-                                  "sharpness": 100, "contrast": 40, "edges": 0.1},
+                                  "sharpness": 50, "contrast": 40, "edges": 0.1},
                                  settings["thresholds"])
     assert category == 2 and reasons[0]["key"] == "sharpness"
-    settings["thresholds"]["sharpness"] = {"warn": 50, "bad": 10}
+    settings["thresholds"]["sharpness"] = {"warn": 5, "bad": 1}
     storage.set_meta("settings", settings)
     recompute(storage)
-    assert by_path(storage)["встреча_нерезко.jpeg"]["category"] <= 2
+    assert by_path(storage)["встреча_нерезко.jpeg"]["category"] == 1
     storage.set_meta("settings", default_settings())
     recompute(storage)
 
@@ -218,7 +227,7 @@ def test_registry_files(session):
     raw = first["csv"].read_bytes()
     assert raw.startswith(b"\xef\xbb\xbf")
     rows = list(csv.reader(raw.decode("utf-8-sig").splitlines(), delimiter=";"))
-    assert rows[0] == COLUMNS and len(rows) == 26
+    assert rows[0] == COLUMNS and len(rows) == 28
     by_name = {r[1]: r for r in rows[1:]}
     assert by_name["IMG_1025.jpg"][2] == "F708_OP1_D25_007.jpg"
     assert by_name["IMG_1025.jpg"][3] == "Иванов И. И."
@@ -229,10 +238,10 @@ def test_registry_files(session):
     assert by_name["empty.png"][8] == "Ошибка обработки" and "пустой" in by_name["empty.png"][9]
     book = load_workbook(first["xlsx"])
     assert book.sheetnames == ["Реестр", "Статистика", "Сведения"]
-    assert book["Реестр"].max_row == 26
+    assert book["Реестр"].max_row == 28
     stats = statistics(storage.files())
-    assert (stats["total"], stats["processed"], stats["errors"]) == (25, 22, 3)
-    assert stats["exact_groups"] == 1 and stats["similar_groups"] == 2 and stats["selected"] == 4
+    assert (stats["total"], stats["processed"], stats["errors"]) == (27, 24, 3)
+    assert stats["exact_groups"] == 1 and stats["similar_groups"] == 4 and stats["selected"] == 4
 
 
 def test_folder_input_errors(tmp_path):

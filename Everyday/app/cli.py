@@ -42,14 +42,14 @@ def analyze(folder: str, out: Path | None = None, details: bool = False) -> dict
     if details:
         print()
         print(f"  {'файл':<34} {'кат':>3} {'ярк':>5} {'тёмн':>5} {'свет':>5} {'резк':>7} "
-              f"{'разбр':>5} {'гран':>6} {'Т':>2} {'П':>2}  причины")
+              f"{'разбр':>5} {'гран':>6} {'обр':>4} {'Т':>2} {'П':>2}  причины")
         for f in files:
             if f["status"] != "ok":
                 print(f"  {f['rel_path'][:34]:<34} ошибка: {f['error']}")
                 continue
             print(f"  {f['rel_path'][:34]:<34} {f['category']:>3} {f['brightness']:>5.0f} "
                   f"{f['dark_share']:>5.2f} {f['bright_share']:>5.2f} {f['sharpness']:>7.0f} "
-                  f"{f['contrast']:>5.1f} {f['edges']:>6.3f} {f['exact_group'] or '':>2} "
+                  f"{f['contrast']:>5.1f} {f['edges']:>6.3f} {f['lost_share'] or 0:>4.2f} {f['exact_group'] or '':>2} "
                   f"{f['similar_group'] or '':>2}  " + "; ".join(r["text"] for r in f["reasons"]))
     else:
         errors = [f for f in files if f["status"] == "error"]
