@@ -11,7 +11,13 @@ XLSX/CSV register → statistics.
 **Demo video:** [demo.mp4](demo.mp4) — under 90 seconds, English captions, no voice-over. The screen is recorded
 automatically from the real interface on the organisers' collection; every number in the captions comes from that run.
 
-![Step 2. Analysis](docs/img/02-analiz.jpg)
+![Step 2. Analysis](docs/img/en-02-analysis.jpg)
+
+![Step 3. Duplicates](docs/img/en-03-duplicates.jpg)
+
+![Step 4. Selection](docs/img/en-04-selection.jpg)
+
+Screenshots are taken on the built-in demo set (images drawn by code), English interface.
 
 ## Who it is for and what changes
 
