@@ -200,6 +200,10 @@ table { border-collapse: collapse; width: 100%; }
 .best { color: #b45309; font-weight: 700; font-size: .88rem; }
 
 /* переименование и реестр */
+.builder .row, .batch { align-items: flex-end; }
+.builder .field input { width: 7rem; }
+.batch .field { flex: 1 1 14rem; }
+.batch .field.wide { flex: 2 1 22rem; }
 .form { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: .9rem; align-items: end; }
 .form .hint, .form .btn { grid-column: 1 / -1; justify-self: start; }
 .hint { color: var(--muted); font-size: .92rem; }

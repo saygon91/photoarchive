@@ -128,7 +128,8 @@ def test_full_cycle_by_folder_path(server, samples):
 
     # рекомендации принимаются только по команде и отменяются целиком
     status, data = call(base, "/api/groups/accept", raw=b"")
-    assert status == 200 and data["groups_done"] >= 4
+    assert status == 200 and data["groups_done"] >= 4 and data["manual_groups"] == 0
+    assert all(f["category"] != 3 for f in data["files"] if f["selection"] == "selected")
     blik = next(f for f in data["files"] if f["name"] == "Photo_001_blik.jpg")
     cut = next(f for f in data["files"] if f["name"] == "obryv_DSC_0001.jpg")
     assert cut["selection"] == "excluded" and blik["selection"] in ("selected", "excluded")
@@ -174,9 +175,21 @@ def test_full_cycle_by_folder_path(server, samples):
     status, data = call(base, "/api/rename/execute", {**payload, "confirm": True})
     assert status == 400 and "уже есть файлы" in data["detail"]
 
+    # сведения о партии: подставляются только там, где в файле данных нет
+    status, data = call(base, "/api/batch", {"authors": "  Фотослужба   архива ", "shot_date": "17.05.1989",
+                                             "event": "Митинг"})
+    assert status == 200 and data["batch"]["authors"] == "Фотослужба архива"
+    assert call(base, "/api/batch", {"authors": "я" * 301})[0] == 400
+
     # реестр
     status, reg = call(base, "/api/registry", raw=b"")
     assert status == 200 and reg["rows"] == 27
+    import csv as _csv
+    rows = list(_csv.reader(call(base, f"/api/download/{reg['csv']}")[1].decode("utf-8-sig").splitlines(), delimiter=";"))
+    by_file = {r[1]: r for r in rows[1:]}
+    assert by_file["IMG_1025.jpg"][3] == "Иванов И. И." and by_file["IMG_1025.jpg"][4].startswith("17.05.2019")
+    assert by_file["Photo_001.png"][3] == "Фотослужба архива" and by_file["Photo_001.png"][4] == "17.05.1989"
+    assert by_file["empty.png"][15] == "Митинг"
     status, body = call(base, f"/api/download/{reg['csv']}")
     assert status == 200 and body.startswith(b"\xef\xbb\xbf") and b"F708_OP1_D25_001.jpg" in body
     assert call(base, "/api/download/session.db")[0] == 404

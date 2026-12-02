@@ -19,8 +19,9 @@ from .storage import Storage
 
 COLUMNS = ["№ п/п", "Исходное имя", "Новое имя", "Авторы", "Дата съёмки", "Формат",
            "Размер файла, байт", "Разрешение", "Результат проверки", "Выявленные недостатки",
-           "Наличие дубликатов", "Результат отбора", "SHA-256", "Камера", "Путь в исходной папке"]
-WIDTHS = [7, 34, 28, 22, 20, 9, 14, 13, 38, 52, 38, 22, 68, 22, 44]
+           "Наличие дубликатов", "Результат отбора", "SHA-256", "Камера", "Путь в исходной папке",
+           "Событие (сведения о партии)"]
+WIDTHS = [7, 34, 28, 22, 20, 9, 14, 13, 38, 52, 38, 22, 68, 22, 44, 40]
 SELECTION_TITLES = {"selected": "Включён в подборку", "excluded": "Исключён",
                     "none": "Решение не принято"}
 
@@ -42,20 +43,24 @@ def duplicates_text(f: dict) -> str:
     return "; ".join(parts) if parts else "Нет"
 
 
-def build_rows(files: list[dict]) -> list[list]:
+def build_rows(files: list[dict], batch: dict | None = None) -> list[list]:
+    """batch — сведения о партии, введённые пользователем: авторы и дата подставляются только туда,
+    где в самом файле (EXIF, IPTC) их нет; событие пишется во все строки."""
+    batch = batch or {}
     rows = []
     for number, f in enumerate(files, start=1):
         ok = f["status"] == "ok"
         rows.append([
-            number, f["name"], f.get("new_name") or "", f.get("author") or "",
-            format_date(f.get("shot_date")), (f.get("format") or "") if ok else "",
+            number, f["name"], f.get("new_name") or "", f.get("author") or batch.get("authors") or "",
+            format_date(f.get("shot_date")) or batch.get("shot_date") or "",
+            (f.get("format") or "") if ok else "",
             f.get("size") if f.get("size") is not None else "",
             f"{f['width']}×{f['height']}" if ok and f.get("width") else "",
             category_title(f.get("category")) if ok else "Ошибка обработки",
             "; ".join(r["text"] for r in f.get("reasons") or []) if ok else (f.get("error") or ""),
             duplicates_text(f),
             SELECTION_TITLES.get(f.get("selection") or "none", "") if ok else "Не обработан",
-            f.get("sha256") or "", f.get("camera") or "", f["rel_path"],
+            f.get("sha256") or "", f.get("camera") or "", f["rel_path"], batch.get("event") or "",
         ])
     return rows
 
@@ -122,7 +127,8 @@ def _put(sheet, row: int, column: int, value):
 def write_registry(storage: Storage) -> dict:
     """Пишет реестр в папку сессии под новым именем (старые реестры не перезаписываются)."""
     files = storage.files()
-    rows = build_rows(files)
+    batch = storage.get_meta("batch") or {}
+    rows = build_rows(files, batch)
     stats = statistics(files)
     stamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
     xlsx_path = _free_path(storage.dir, f"reestr_{stamp}", ".xlsx")
@@ -173,6 +179,11 @@ def write_registry(storage: Storage) -> dict:
         ("Важно", "Результаты проверки носят рекомендательный характер и не определяют "
                   "историческую, культурную или архивную ценность фотодокумента."),
         ("Порог похожести снимков (dHash)", settings["similar_distance"]),
+        ("Авторы по умолчанию (введено пользователем)", batch.get("authors") or "не заданы"),
+        ("Дата съёмки по умолчанию (введено пользователем)", batch.get("shot_date") or "не задана"),
+        ("Событие (введено пользователем)", batch.get("event") or "не задано"),
+        ("Откуда авторы и дата", "Из метаданных файла (EXIF, IPTC). Значения по умолчанию подставлены "
+                                 "только в строки, где в файле этих данных нет."),
     ]
     for key, spec in THRESHOLDS.items():
         limits = settings["thresholds"][key]

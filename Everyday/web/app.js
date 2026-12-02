@@ -127,6 +127,7 @@ function applySnapshot(data) {
   S.settings = data.settings;
   S.last = data.last_decision;
   S.groups = data.groups || [];
+  S.batch = data.batch || {};
   renderChrome();
   render();
   if (!$('#lightbox').hidden) renderLightbox();
@@ -407,7 +408,7 @@ function renderDuplicates() {
     <div class="toolbar mass nostick">
       <span>Групп, где решение ещё не принято: <b>${openGroups()}</b>.</span>
       <button class="btn small primary" data-act="accept-all" ${openGroups() ? '' : 'disabled'}>★ Принять рекомендации во всех таких группах</button>
-      <span class="muted">В каждой группе останется рекомендованный экземпляр, остальные будут исключены. Действие отменяется одной кнопкой.</span>
+      <span class="muted">В каждой группе останется рекомендованный экземпляр, остальные будут исключены. Группы, где у всех экземпляров есть признаки недостатков, остаются на ваше решение. Действие отменяется одной кнопкой.</span>
     </div>
     <p class="muted">Строгость: 0 — находить только почти одинаковые снимки; чем больше число (до 32), тем более
       далёкие снимки объединяются в группу.</p>
@@ -658,6 +659,18 @@ function renderRename() {
     <p class="lead">В подборке ${shotsWord(st.selected)}. Они будут <b>скопированы</b> под новыми именами в отдельную папку
       <code>renamed</code> внутри папки результатов. Исходные файлы остаются на месте под прежними именами.</p>
     ${renameWarnings()}
+    <div class="card builder">
+      <h3>Собрать имя по архивному шифру</h3>
+      <div class="row">
+        <label class="field">Фонд<input type="text" id="bFond" value="${esc(R.fond ?? '708')}" inputmode="numeric"></label>
+        <label class="field">Опись<input type="text" id="bOpis" value="${esc(R.opis ?? '1')}" inputmode="numeric"></label>
+        <label class="field">Дело<input type="text" id="bDelo" value="${esc(R.delo ?? '25')}" inputmode="numeric"></label>
+        <label class="field">Цифр в номере
+          <select id="bDigits">${[2, 3, 4, 5].map((n) => `<option value="${n}" ${String(R.digits ?? 3) === String(n) ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+        <button class="btn" data-act="build-template">Собрать шаблон</button>
+      </div>
+      <p class="hint">Получится имя вида F708_OP1_D25_001.jpg. Шаблон ниже можно поправить и вручную.</p>
+    </div>
     <div class="card form">
       <label class="field wide">Шаблон имени
         <input type="text" id="tplInput" value="${esc(R.template)}" spellcheck="false" autocomplete="off"></label>
@@ -727,6 +740,18 @@ function renderRegistry() {
     <div class="tiles stats">${S.boot.stat_lines.map(([key, title]) =>
       `<div class="tile static ${cls[key] || ''}"><b>${num(st[key])}</b><span>${esc(title)}</span></div>`).join('')}</div>
     <div class="card">
+      <h3>Сведения о партии</h3>
+      <p>В самих файлах автор указан у <b>${num(S.files.filter((f) => f.author).length)}</b> из ${num(st.total)},
+        дата съёмки — у <b>${num(S.files.filter((f) => f.shot_date).length)}</b>. Заполните поля — эти значения попадут
+        в реестр только в те строки, где в файле данных нет. Данные из файлов не заменяются.</p>
+      <div class="row batch">
+        <label class="field">Авторы съёмки<input type="text" id="batchAuthors" value="${esc(S.batch.authors || '')}" placeholder="например: Фотослужба, Иванов И. И."></label>
+        <label class="field">Дата съёмки<input type="text" id="batchDate" value="${esc(S.batch.shot_date || '')}" placeholder="например: 17.05.1989"></label>
+        <label class="field wide">Событие<input type="text" id="batchEvent" value="${esc(S.batch.event || '')}" placeholder="например: Митинг движения «Невада — Семипалатинск»"></label>
+        <button class="btn" data-act="save-batch">Сохранить сведения</button>
+      </div>
+    </div>
+    <div class="card">
       <h3>Реестр фотодокументов</h3>
       <p>В реестр попадают все файлы — отобранные, исключённые, без решения и с ошибками обработки, — чтобы было видно
         соответствие исходных и обработанных файлов. Колонки: № п/п, исходное имя, новое имя, авторы, дата съёмки,
@@ -791,7 +816,8 @@ document.addEventListener('click', (event) => {
       return guard(async () => {
         const data = await api('/api/groups/accept', { method: 'POST' });
         applySnapshot(data);
-        toast(`Рекомендации приняты в группах: ${data.groups_done}. Действие можно отменить.`);
+        toast(`Рекомендации приняты в группах: ${data.groups_done}. Действие можно отменить.`
+          + (data.manual_groups ? ` Групп, где у всех экземпляров есть недостатки: ${data.manual_groups} — выберите в них вручную.` : ''));
       });
     case 'compare': return openCompare(d.kind, Number(d.number));
     case 'save-thresholds': return saveThresholds(false);
@@ -823,6 +849,24 @@ document.addEventListener('click', (event) => {
         S.registry = null; S.rename.plan = null; S.rename.result = null;
         await pollProgress();
         toast('Работа открыта.');
+      });
+    case 'build-template': {
+      const clean = (id) => $(id).value.replace(/[^0-9A-Za-zА-Яа-яЁё]/g, '');
+      Object.assign(S.rename, { fond: clean('#bFond'), opis: clean('#bOpis'), delo: clean('#bDelo'), digits: $('#bDigits').value });
+      readRenameForm();
+      if (!S.rename.fond || !S.rename.opis || !S.rename.delo) { toast('Заполните фонд, опись и дело — цифрами или буквами.', 'error'); return; }
+      S.rename.template = `F${S.rename.fond}_OP${S.rename.opis}_D${S.rename.delo}_{n:0${S.rename.digits}}`;
+      S.rename.plan = null; S.rename.confirmed = false;
+      render();
+      return toast(`Шаблон собран: ${S.rename.template}`);
+    }
+    case 'save-batch':
+      return guard(async () => {
+        applySnapshot(await api('/api/batch', { body: {
+          authors: $('#batchAuthors').value, shot_date: $('#batchDate').value, event: $('#batchEvent').value } }));
+        S.registry = null;
+        render();
+        toast('Сведения о партии сохранены. Они попадут в следующий реестр.');
       });
     case 'rename-preview':
       return guard(async () => {

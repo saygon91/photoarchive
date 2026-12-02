@@ -116,6 +116,7 @@ def snapshot(storage: Storage) -> dict:
         f.pop("sig", None)
         f["category_title"] = category_title(f["category"]) if f["status"] == "ok" else "Ошибка обработки"
     return {"session": session_info(storage), "files": files, "stats": statistics(files),
+            "batch": storage.get_meta("batch") or {},
             "groups": build_groups(files),
             "settings": storage.settings(), "last_decision": storage.last_decision(),
             "progress": hub.progress}
@@ -432,20 +433,26 @@ def accept_recommendations() -> dict:
     files = storage.files()
     by_id = {f["id"]: f for f in files}
     changes: dict[int, str] = {}
-    groups_done = 0
+    groups_done = manual = 0
     for group in sorted(build_groups(files), key=lambda g: g["kind"] != "similar"):
         members = [by_id[i] for i in group["members"] if by_id[i]["status"] == "ok"]
         if len(members) < 2 or group["best"] is None:
             continue
         if any(m["selection"] != "none" or m["id"] in changes for m in members):
             continue  # в группе уже есть решение пользователя — не трогаем
+        if by_id[group["best"]]["category"] == 3:
+            manual += 1  # все экземпляры с признаками недостатков: брать ли такой снимок, решает человек
+            continue
         for m in members:
             changes[m["id"]] = "selected" if m["id"] == group["best"] else "excluded"
         groups_done += 1
     if not changes:
+        if manual:
+            raise InputError(f"В оставшихся группах ({manual}) у всех экземпляров есть признаки недостатков. "
+                             "Выберите экземпляр в них вручную.")
         raise InputError("Нет групп без решения: рекомендации применять не к чему.")
     storage.set_selection(changes, f"Рекомендации приняты в группах: {groups_done}")
-    return {**snapshot(storage), "groups_done": groups_done}
+    return {**snapshot(storage), "groups_done": groups_done, "manual_groups": manual}
 
 
 # ---------- 4.4 отбор ----------
@@ -536,6 +543,20 @@ def rename_execute(payload: dict = Body(...)) -> dict:
 
 
 # ---------- 4.6 реестр и 4.7 статистика ----------
+
+@app.post("/api/batch")
+def save_batch(payload: dict = Body(...)) -> dict:
+    """Сведения о партии: авторы, дата съёмки и событие. В архивных сканах EXIF обычно пуст."""
+    storage = hub.need_ready()
+    batch = {}
+    for key, title in (("authors", "Авторы"), ("shot_date", "Дата съёмки"), ("event", "Событие")):
+        value = " ".join(str(payload.get(key) or "").split())
+        if len(value) > 300:
+            raise InputError(f"Поле «{title}» слишком длинное: сократите до 300 знаков.")
+        batch[key] = value
+    storage.set_meta("batch", batch)
+    return snapshot(storage)
+
 
 @app.post("/api/registry")
 def registry() -> dict:
