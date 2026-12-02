@@ -134,6 +134,27 @@ def test_full_cycle_by_folder_path(server, samples):
     assert cut["selection"] == "excluded" and blik["selection"] in ("selected", "excluded")
     call(base, "/api/undo", raw=b"")
 
+    # массовый и быстрый отбор не возвращают в подборку дубликаты, исключённые на шаге «Дубликаты»
+    other = exact["members"][0]
+    call(base, "/api/groups/choose", {"kind": "exact", "number": exact["number"], "file_id": keep})
+    status, data = call(base, "/api/selection", {"ids": [other, keep], "action": "select", "keep_excluded": True})
+    assert status == 200 and data["skipped"] == 1
+    assert {f["id"]: f["selection"] for f in data["files"]}[other] == "excluded"
+    status, data = call(base, "/api/selection", {"ids": [other], "action": "select", "keep_excluded": True})
+    assert status == 400 and "уже исключили" in data["detail"]
+    status, data = call(base, "/api/selection/preset", raw=b"")
+    assert status == 200 and data["changed"] > 0 and data["kept_excluded"] == 1 and data["left_in_groups"] > 0
+    after = {f["id"]: f for f in data["files"]}
+    assert after[other]["selection"] == "excluded" and after[keep]["selection"] == "selected"
+    for f in data["files"]:
+        if f["selection"] == "selected" and f["id"] != keep:
+            assert f["category"] == 1 and not f["exact_group"] and not f["similar_group"], f["name"]
+    best = {g["label"]: g["best"] for g in data["groups"]}
+    assert other not in best.values()  # исключённый экземпляр не рекомендуется
+    call(base, "/api/undo", raw=b"")
+    status, data = call(base, "/api/undo", raw=b"")
+    assert all(f["selection"] == "none" for f in data["files"])
+
     # отбор и переименование
     assert call(base, "/api/rename/preview", {"template": "A_{n:03}", "start": 1})[0] == 400  # подборка пуста
     ids = [by_name[n]["id"] for n in ("IMG_1025.jpg", "Photo_001.png", "really_png.jpg")]
@@ -189,3 +210,20 @@ def test_upload_from_browser(server, samples):
     assert (session / "input" / "Моя папка" / "копии" / "KOPIYA_bez_nazvaniya.jpg").is_file()
     assert (session / "input" / "Моя папка" / "evil.jpg").is_file()  # «..» из пути убраны
     assert not (output.parent / "evil.jpg").exists()
+
+
+def test_demo_set_in_one_click(server, tmp_path):
+    from app import api
+
+    base, _ = server
+    api.SAMPLES_DIR = tmp_path / "samples"
+    status, data = call(base, "/api/demo", raw=b"")
+    assert status == 200 and data["total"] == 27
+    wait_done(base)
+    status, snap = call(base, "/api/files")
+    assert snap["stats"]["total"] == 27 and snap["stats"]["errors"] == 3
+    assert snap["session"]["elapsed"] is not None
+    stamp = (api.SAMPLES_DIR / "IMG_1025.jpg").stat().st_mtime_ns
+    assert call(base, "/api/demo", raw=b"")[0] == 200  # повторный запуск берёт готовый набор, не пересоздаёт
+    wait_done(base)
+    assert (api.SAMPLES_DIR / "IMG_1025.jpg").stat().st_mtime_ns == stamp

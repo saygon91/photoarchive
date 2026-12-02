@@ -261,3 +261,27 @@ def test_folder_input_errors(tmp_path):
     with pytest.raises(InputError, match="файл, а не папка"):
         check_folder(str(file))
     assert scan_folder(tmp_path / "..") is not None
+
+
+def test_scanner_dates_are_normalised():
+    from app.analysis import _clean_date
+    from app.registry import format_date
+
+    assert _clean_date("2009:06:08 12:38: 5") == "2009-06-08 12:38:05"  # сканер пишет пробел вместо нуля
+    assert _clean_date("2009:06:08  9: 5: 7") == "2009-06-08 09:05:07"
+    assert _clean_date(b"2019:05:17 10:30:00\x00") == "2019-05-17 10:30:00"
+    assert _clean_date("2021:11:03") == "2021-11-03"
+    assert _clean_date("0000:00:00 00:00:00") == "" and _clean_date(None) == ""
+    assert format_date(_clean_date("2009:06:08 12:38: 5")) == "08.06.2009 12:38:05"
+    assert sorted([_clean_date("2009:06:08 12:38:55"), _clean_date("2009:06:08 12:38: 5")])[0].endswith(":05")
+
+
+def test_best_copy_does_not_recommend_excluded():
+    from app.duplicates import best_copy
+
+    sharp = {"id": 1, "status": "ok", "category": 1, "width": 100, "height": 100, "sharpness": 50,
+             "selection": "excluded"}
+    soft = {**sharp, "id": 2, "sharpness": 40, "selection": "none"}
+    assert best_copy([{**sharp, "selection": "none"}, soft]) == 1
+    assert best_copy([sharp, soft]) == 2
+    assert best_copy([sharp, {**soft, "selection": "excluded"}]) == 1  # исключены все — подсказка прежняя

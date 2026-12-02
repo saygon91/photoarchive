@@ -4,6 +4,7 @@
 """
 from __future__ import annotations
 
+import importlib.util
 import json
 import math
 import os
@@ -13,6 +14,7 @@ import sqlite3
 import subprocess
 import sys
 import threading
+import time
 from pathlib import Path, PurePosixPath
 
 from fastapi import Body, FastAPI, File, Form, HTTPException, Request, UploadFile
@@ -21,7 +23,8 @@ from fastapi.staticfiles import StaticFiles
 
 from . import rename as renaming
 from .analysis import ImageProblem, category_title, open_rgb, shrink
-from .config import CATEGORY_TITLES, OUTPUT_DIR, PREVIEW_SIDE, THRESHOLDS, WEB_DIR, default_settings
+from .config import (CATEGORY_TITLES, OUTPUT_DIR, PREVIEW_SIDE, PROJECT_DIR, THRESHOLDS, WEB_DIR,
+                     default_settings)
 from .duplicates import best_copy
 from .pipeline import (InputError, check_folder, recompute, register_files, run_processing,
                        scan_folder)
@@ -68,8 +71,11 @@ class Hub:
             self.progress = {"stage": "processing", "done": done, "total": total, "message": ""}
 
         def work() -> None:
+            started = time.monotonic()
             try:
                 run_processing(storage, report)
+                if total:
+                    storage.set_meta("elapsed", round(time.monotonic() - started, 1))
                 self.progress = {"stage": "done", "done": total, "total": total, "message": ""}
             except Exception as exc:  # показать причину в интерфейсе, а не зависнуть
                 self.progress = {"stage": "error", "done": 0, "total": total,
@@ -100,7 +106,7 @@ def session_info(storage: Storage | None) -> dict | None:
     if storage is None:
         return None
     return {"id": storage.name, "folder": str(storage.dir), "source": storage.get_meta("source", ""),
-            "mode": storage.get_meta("mode", "folder")}
+            "mode": storage.get_meta("mode", "folder"), "elapsed": storage.get_meta("elapsed")}
 
 
 def snapshot(storage: Storage) -> dict:
@@ -196,6 +202,25 @@ def scan(payload: dict = Body(...)) -> dict:
     hub.switch(storage)
     hub.start_processing()
     return {"session": session_info(storage), "total": len(paths)}
+
+
+SAMPLES_DIR = PROJECT_DIR / "samples"
+
+
+@app.post("/api/demo")
+def demo() -> dict:
+    """Демо-набор в один клик: создаёт проверочные снимки (если их ещё нет) и запускает обработку.
+
+    Снимки рисуются кодом tools/make_samples.py на этом компьютере; сеть не нужна.
+    """
+    busy_check()
+    folder = SAMPLES_DIR
+    if not folder.is_dir() or not any(folder.iterdir()):
+        spec = importlib.util.spec_from_file_location("make_samples", PROJECT_DIR / "tools" / "make_samples.py")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        module.make_samples(folder)
+    return scan({"path": str(folder)})
 
 
 PICKER = """
@@ -435,12 +460,43 @@ def selection(payload: dict = Body(...)) -> dict:
     action = ACTIONS.get(payload.get("action"))
     if not action:
         raise HTTPException(400, "Неизвестное действие.")
-    ok_ids = {f["id"] for f in storage.files() if f["status"] == "ok"}
-    ids = [i for i in (payload.get("ids") or []) if i in ok_ids]
+    files = {f["id"]: f for f in storage.files() if f["status"] == "ok"}
+    ids = [i for i in (payload.get("ids") or []) if i in files]
+    skipped = 0
+    if payload.get("keep_excluded") and action[0] == "selected":
+        # массовое «в подборку» не отменяет исключения, сделанные пользователем раньше (например, дубликаты)
+        kept = [i for i in ids if files[i]["selection"] != "excluded"]
+        skipped, ids = len(ids) - len(kept), kept
     if not ids:
+        if skipped:
+            raise InputError("Все показанные снимки вы уже исключили раньше. Чтобы вернуть их в подборку, "
+                             "выберите в фильтре «Решение» значение «Исключены».")
         raise InputError("Нет снимков, к которым можно применить действие.")
     changed = storage.set_selection({i: action[0] for i in ids}, f"{action[1]}: {len(ids)} шт.")
-    return {**snapshot(storage), "changed": changed}
+    return {**snapshot(storage), "changed": changed, "skipped": skipped}
+
+
+@app.post("/api/selection/preset")
+def selection_preset() -> dict:
+    """Быстрый отбор: все снимки без замечаний, по которым решения ещё нет.
+
+    Исключённые пользователем снимки не трогаются. Снимки из групп дубликатов, где экземпляр
+    ещё не выбран, тоже не трогаются: иначе в подборку попали бы обе копии.
+    """
+    storage = hub.need_ready()
+    files = [f for f in storage.files() if f["status"] == "ok"]
+    clean = [f for f in files if f["category"] == 1]
+    in_groups = [f for f in clean if f["selection"] == "none" and (f["exact_group"] or f["similar_group"])]
+    ids = [f["id"] for f in clean if f["selection"] == "none" and not (f["exact_group"] or f["similar_group"])]
+    info = {"kept_excluded": sum(1 for f in clean if f["selection"] == "excluded"),
+            "left_in_groups": len(in_groups)}
+    if not ids:
+        if in_groups:
+            raise InputError(f"Остались только снимки из групп дубликатов без решения ({len(in_groups)} шт.). "
+                             "Сначала выберите экземпляры на шаге «Дубликаты».")
+        raise InputError("Снимков без замечаний, по которым ещё нет решения, не осталось.")
+    changed = storage.set_selection({i: "selected" for i in ids}, f"Отобраны снимки без замечаний: {len(ids)} шт.")
+    return {**snapshot(storage), "changed": changed, **info}
 
 
 @app.post("/api/undo")

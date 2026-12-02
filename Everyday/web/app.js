@@ -9,10 +9,10 @@ const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => (
 const S = {
   step: 'upload', boot: null, session: null, files: [], byId: new Map(), stats: null,
   settings: null, last: null, groups: [], busy: false,
-  analysisFilter: 'all', groupFilter: 'all',
+  analysisFilter: 'all', groupFilter: 'all', search: '',
   filters: { category: 'all', dup: 'all', status: 'all' },
   rename: { template: 'F708_OP1_D25_{n:03}', start: '1', order: 'name', plan: null, folder: '', result: null, confirmed: false },
-  registry: null, view: { ids: [], index: 0 }, compare: null,
+  registry: null, view: { ids: [], index: 0, defects: false }, compare: null,
 };
 const STEPS = ['upload', 'analysis', 'duplicates', 'selection', 'rename', 'registry'];
 const CAT = { 1: 'ok', 2: 'warn', 3: 'bad' };
@@ -149,6 +149,7 @@ function renderChrome() {
   $$('#steps button').forEach((btn) => {
     const step = btn.dataset.step;
     btn.classList.toggle('active', step === S.step);
+    btn.classList.toggle('done', STEPS.indexOf(step) < STEPS.indexOf(S.step));
     btn.disabled = step !== 'upload' && !ready();
     let em = $('em', btn);
     if (counts[step]) {
@@ -190,6 +191,7 @@ function renderUpload() {
       <p class="big-number">Загружено: ${filesWord(st.total)}</p>
       <p>Успешно обработано: <b>${num(st.processed)}</b>. С ошибками обработки: <b>${num(st.errors)}</b>
         ${st.errors ? '— они собраны в отдельный список на шаге «Анализ».' : ''}</p>
+      ${S.session.elapsed != null ? `<p>Время обработки: <b>${String(S.session.elapsed).replace('.', ',')} с</b></p>` : ''}
       <p class="muted">Источник: ${esc(S.session.source)}</p>
       ${nextButton('analysis', 'Перейти к результатам анализа')}`;
   } else {
@@ -229,6 +231,17 @@ function startScan() {
     showProgress('Идёт обработка снимков', 0, 0);
     await pollProgress();
     toast('Обработка завершена.');
+  });
+}
+function startDemo() {
+  guard(async () => {
+    $('#doneCard').hidden = true;
+    showProgress('Идёт обработка снимков', 0, 0);
+    try {
+      await api('/api/demo', { method: 'POST' });
+    } catch (e) { $('#progressCard').hidden = true; throw e; }
+    await pollProgress();
+    toast('Демо-набор обработан.');
   });
 }
 function pickFolder() {
@@ -272,6 +285,10 @@ function uploadFromBrowser(fileList) {
 }
 
 // ---------- шаг 2: анализ ----------
+const matchSearch = (f) => !S.search.trim() || f.rel_path.toLowerCase().includes(S.search.trim().toLowerCase());
+const searchBox = () => `<label class="search">Поиск по имени файла
+  <input type="search" data-search value="${esc(S.search)}" placeholder="например: IMG_1025" autocomplete="off" spellcheck="false"></label>`;
+
 const NOTICE = `<div class="notice"><b>Важно.</b> Результаты проверки носят рекомендательный характер. Программа оценивает
   только технические признаки (яркость, резкость, детальность) и не определяет историческую, культурную или архивную
   ценность фотодокумента. Окончательное решение всегда принимает сотрудник.</div>`;
@@ -292,7 +309,7 @@ function renderAnalysis() {
     if (S.analysisFilter === 'all') return true;
     if (S.analysisFilter === 'error') return f.status !== 'ok';
     return f.status === 'ok' && String(f.category) === S.analysisFilter;
-  });
+  }).filter(matchSearch);
   S.analysisIds = rows.map((f) => f.id);
   const th = S.settings.thresholds, meta = S.boot.thresholds;
   $('#step-analysis').innerHTML = `
@@ -323,7 +340,8 @@ function renderAnalysis() {
         <button class="btn" data-act="reset-thresholds">Вернуть исходные значения</button>
       </div>
     </details>
-    <p class="count">Показано: ${filesWord(rows.length)}. Нажмите на снимок, чтобы рассмотреть его крупно.</p>
+    <div class="toolbar listbar">${searchBox()}
+      <span class="count">Показано: ${filesWord(rows.length)}. Нажмите на снимок, чтобы рассмотреть его крупно.</span></div>
     <div class="table-wrap"><table class="files">
       <thead><tr><th>Снимок</th><th>Исходное имя</th><th>Формат</th><th>Размер</th><th>Разрешение</th>
         <th>Результат проверки</th><th>Причина</th><th>Показатели</th></tr></thead>
@@ -432,6 +450,7 @@ function undoButton() {
 function filtered() {
   const F = S.filters;
   return S.files.filter((f) => {
+    if (!matchSearch(f)) return false;
     if (F.category === 'error') { if (f.status === 'ok') return false; }
     else if (F.category !== 'all' && (f.status !== 'ok' || String(f.category) !== F.category)) return false;
     const dup = !!(f.exact_group || f.similar_group);
@@ -474,7 +493,13 @@ function renderSelection() {
         <select data-filter="status">
           ${opt('all', 'Все', F.status)}${opt('none', 'Решение не принято', F.status)}
           ${opt('selected', 'В подборке', F.status)}${opt('excluded', 'Исключены', F.status)}</select></label>
+      ${searchBox()}
       <button class="btn small" data-act="clear-filters">Сбросить фильтры</button>
+    </div>
+    <div class="preset">
+      <button class="btn primary" data-act="preset-clean">★ Отобрать все без замечаний (кроме исключённых дубликатов)</button>
+      <span class="muted">Включает в подборку снимки без технических замечаний, по которым решения ещё нет.
+        Исключённые вами снимки и группы дубликатов без выбранного экземпляра не затрагиваются.</span>
     </div>
     <div class="toolbar mass">
       <span>Показано: <b>${filesWord(list.length)}</b>. Действие сразу для всех показанных:</span>
@@ -497,12 +522,18 @@ function renderSelection() {
       </div></div>`).join('')}</div>
     ${nextButton('rename', 'Дальше: переименование')}`;
 }
-function setSelection(ids, action, message) {
-  guard(async () => {
-    const data = await api('/api/selection', { body: { ids, action } });
+function setSelection(ids, action, message, options = {}) {
+  return guard(async () => {
+    const data = await api('/api/selection', { body: { ids, action, keep_excluded: !!options.keepExcluded } });
     applySnapshot(data);
-    if (message) toast(message(data.changed));
+    if (message) toast(message(data.changed) + (data.skipped ? ` Исключённые ранее не тронуты: ${data.skipped}.` : ''));
+    if (options.then) options.then();
   });
+}
+function quickDecide(action) {
+  const f = S.byId.get(S.view.ids[S.view.index]);
+  if (!f || f.status !== 'ok') { stepView(1); return; }
+  setSelection([f.id], action, null, { then: () => { if (action !== 'reset') stepView(1); } });
 }
 
 // ---------- просмотр крупно ----------
@@ -525,7 +556,7 @@ function renderLightbox() {
   $('#lbPrev').disabled = index <= 0;
   $('#lbNext').disabled = index >= ids.length - 1;
   $('#lbImage').innerHTML = f.status === 'ok'
-    ? `<img src="/api/preview/${f.id}?s=${encodeURIComponent(S.session.id)}" alt="${esc(f.name)}">`
+    ? `<img id="lbImg" src="/api/preview/${f.id}?s=${encodeURIComponent(S.session.id)}" alt="${esc(f.name)}"><canvas id="lbCanvas" hidden></canvas>`
     : '<div class="nothumb big">Изображение недоступно:<br>файл не удалось обработать</div>';
   const line = (k, v) => (v ? `<dt>${k}</dt><dd>${v}</dd>` : '');
   $('#lbInfo').innerHTML = `
@@ -535,6 +566,9 @@ function renderLightbox() {
     <div class="p-badges">${catBadge(f)}${dupBadges(f)}${selBadge(f)}</div>
     ${reasons(f, true)}
     ${actions(f)}
+    ${f.status === 'ok' ? `<p class="keys">Клавиши: <kbd>1</kbd> в подборку и дальше · <kbd>2</kbd> исключить и дальше · <kbd>0</kbd> сбросить решение · <kbd>←</kbd> <kbd>→</kbd> листать</p>
+    <button class="btn small ${S.view.defects ? 'primary' : ''}" id="lbDefects" data-act="toggle-defects">${S.view.defects ? 'Скрыть зоны дефектов' : 'Показать зоны дефектов'}</button>
+    ${S.view.defects ? `<p class="legend"><i class="lg red"></i>пересвет (светлее 240) <i class="lg blue"></i>провал в тенях (темнее 16)${f.lost_share > 0.02 ? ' <i class="lg hatch"></i>оборванная часть кадра' : ''}</p>` : ''}` : ''}
     <dl>
       ${line('Формат', f.status === 'ok' ? esc(f.format) + (f.frames > 1 ? ` (кадров: ${f.frames}, показан первый)` : '') : '')}
       ${line('Размер файла', f.size != null ? `${size(f.size)} (${num(f.size)} байт)` : '')}
@@ -547,7 +581,44 @@ function renderLightbox() {
       ${line('Контрольная сумма SHA-256', f.sha256 ? `<code>${esc(f.sha256)}</code>` : '')}
     </dl>
     <p class="muted small">Оценка рекомендательная и не определяет архивную ценность снимка.</p>`;
+  drawDefects();
 }
+// Подсветка зон дефектов поверх снимка: считается в браузере по точкам превью, на сервер ничего не уходит.
+function drawDefects() {
+  const img = $('#lbImg'), canvas = $('#lbCanvas');
+  if (!img || !canvas) return;
+  if (!S.view.defects) { canvas.hidden = true; return; }
+  if (!img.complete || !img.naturalWidth) { img.addEventListener('load', drawDefects, { once: true }); return; }
+  const f = S.byId.get(S.view.ids[S.view.index]);
+  const w = Math.min(img.naturalWidth, 900), h = Math.max(1, Math.round(img.naturalHeight * w / img.naturalWidth));
+  canvas.width = w; canvas.height = h;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(img, 0, 0, w, h);
+  const frame = ctx.getImageData(0, 0, w, h), px = frame.data;
+  for (let i = 0; i < px.length; i += 4) {
+    const light = 0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2];
+    if (light > 240) { px[i] = 225; px[i + 1] = 29; px[i + 2] = 72; px[i + 3] = 175; }
+    else if (light < 16) { px[i] = 37; px[i + 1] = 99; px[i + 2] = 235; px[i + 3] = 175; }
+    else px[i + 3] = 0;
+  }
+  ctx.putImageData(frame, 0, 0);
+  if (f && f.lost_share > 0.02) {
+    const top = Math.round(h * (1 - f.lost_share));
+    ctx.save();
+    ctx.beginPath(); ctx.rect(0, top, w, h - top); ctx.clip();
+    ctx.fillStyle = 'rgba(245, 158, 11, 0.18)'; ctx.fillRect(0, top, w, h - top);
+    ctx.strokeStyle = 'rgba(217, 119, 6, 0.9)'; ctx.lineWidth = 2;
+    for (let x = -h; x < w + h; x += 18) { ctx.beginPath(); ctx.moveTo(x, h); ctx.lineTo(x + (h - top), top); ctx.stroke(); }
+    ctx.restore();
+    ctx.strokeStyle = 'rgba(217, 119, 6, 1)'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(0, top); ctx.lineTo(w, top); ctx.stroke();
+  }
+  const box = img.getBoundingClientRect(), host = $('#lbImage').getBoundingClientRect();
+  Object.assign(canvas.style, { left: `${box.left - host.left}px`, top: `${box.top - host.top}px`,
+    width: `${box.width}px`, height: `${box.height}px` });
+  canvas.hidden = false;
+}
+window.addEventListener('resize', () => { if (!$('#lightbox').hidden) drawDefects(); });
 function stepView(delta) {
   const next = S.view.index + delta;
   if (next < 0 || next >= S.view.ids.length) return;
@@ -586,6 +657,7 @@ function renderRename() {
     <h2>Шаг 5. Переименование по шаблону</h2>
     <p class="lead">В подборке ${shotsWord(st.selected)}. Они будут <b>скопированы</b> под новыми именами в отдельную папку
       <code>renamed</code> внутри папки результатов. Исходные файлы остаются на месте под прежними именами.</p>
+    ${renameWarnings()}
     <div class="card form">
       <label class="field wide">Шаблон имени
         <input type="text" id="tplInput" value="${esc(R.template)}" spellcheck="false" autocomplete="off"></label>
@@ -619,6 +691,15 @@ function renderRename() {
         <button class="btn primary big" data-act="rename-execute" ${R.confirmed ? '' : 'disabled'}>Скопировать с новыми именами</button>
       </div>` : ''}
     ${nextButton('registry', 'Дальше: реестр и статистика')}`;
+}
+function renameWarnings() {
+  const st = S.stats, groups = openGroups();
+  if (!st.undecided && !groups) return '';
+  return `<div class="notice warn"><b>Проверьте перед переименованием.</b>
+    ${st.undecided ? `<span>Решение ещё не принято: ${shotsWord(st.undecided)}. Они не попадут в подборку и не будут переименованы.</span>` : ''}
+    ${groups ? `<span>Групп дубликатов без выбранного экземпляра: ${num(groups)}.</span>` : ''}
+    <span class="row"><button class="btn small" data-go="selection">Вернуться к отбору</button>
+      ${groups ? '<button class="btn small" data-go="duplicates">Вернуться к дубликатам</button>' : ''}</span></div>`;
 }
 function renameResult(r) {
   return `<div class="card result ${r.errors.length ? 'warn' : 'ok'}">
@@ -686,7 +767,9 @@ document.addEventListener('click', (event) => {
   if (d.mass) {
     const ids = filtered().filter((f) => f.status === 'ok').map((f) => f.id);
     const text = { select: 'В подборку включено', exclude: 'Исключено', reset: 'Возвращено без решения' }[d.mass];
-    return setSelection(ids, d.mass, (n) => `${text}: ${shotsWord(n)}. Действие можно отменить.`);
+    // «Все в подборку» не возвращает исключённые ранее снимки, пока фильтр «Решение» не показывает именно их
+    const keepExcluded = d.mass === 'select' && S.filters.status !== 'excluded';
+    return setSelection(ids, d.mass, (n) => `${text}: ${shotsWord(n)}. Действие можно отменить.`, { keepExcluded });
   }
   switch (d.act) {
     case 'select': case 'exclude': case 'reset':
@@ -719,7 +802,16 @@ document.addEventListener('click', (event) => {
           body: { thresholds: S.settings.thresholds, similar_distance: $('#similarDistance').value } }));
         toast('Группы похожих снимков пересчитаны.');
       });
-    case 'clear-filters': S.filters = { category: 'all', dup: 'all', status: 'all' }; return render();
+    case 'clear-filters': S.filters = { category: 'all', dup: 'all', status: 'all' }; S.search = ''; return render();
+    case 'preset-clean':
+      return guard(async () => {
+        const data = await api('/api/selection/preset', { method: 'POST' });
+        applySnapshot(data);
+        toast(`В подборку включено: ${shotsWord(data.changed)}. Действие можно отменить.`
+          + (data.kept_excluded ? ` Исключённые ранее не тронуты: ${data.kept_excluded}.` : '')
+          + (data.left_in_groups ? ` В группах дубликатов без решения осталось: ${data.left_in_groups}.` : ''));
+      });
+    case 'toggle-defects': S.view.defects = !S.view.defects; return renderLightbox();
     case 'open-folder':
       return guard(async () => {
         const data = await api('/api/open-folder', { body: { which: d.which || 'session' } });
@@ -764,6 +856,14 @@ document.addEventListener('change', (event) => {
   if (el.id === 'browserFolder') { uploadFromBrowser(el.files); el.value = ''; }
 });
 document.addEventListener('input', (event) => {
+  if (event.target.dataset && event.target.dataset.search !== undefined) {
+    S.search = event.target.value;
+    const pos = event.target.selectionStart;
+    render();
+    const again = $(`#step-${S.step} [data-search]`);
+    if (again) { again.focus(); try { again.setSelectionRange(pos, pos); } catch (e) { /* не все браузеры */ } }
+    return;
+  }
   if (['tplInput', 'startInput', 'orderInput'].includes(event.target.id) && S.rename.plan) {
     readRenameForm();
     S.rename.plan = null; S.rename.confirmed = false;
@@ -782,11 +882,17 @@ document.addEventListener('keydown', (event) => {
   if (!$('#lightbox').hidden) {
     if (event.key === 'ArrowLeft') stepView(-1);
     if (event.key === 'ArrowRight') stepView(1);
+    if (!event.ctrlKey && !event.metaKey && !event.altKey && !/^(INPUT|SELECT|TEXTAREA)$/.test(event.target.tagName)) {
+      if (event.key === '1') quickDecide('select');
+      if (event.key === '2') quickDecide('exclude');
+      if (event.key === '0') quickDecide('reset');
+    }
   }
   if (event.key === 'Enter' && event.target.id === 'folderPath') startScan();
 });
 $('#startScan').addEventListener('click', startScan);
 $('#pickFolder').addEventListener('click', pickFolder);
+$('#demoStart').addEventListener('click', startDemo);
 $('#lbPrev').addEventListener('click', () => stepView(-1));
 $('#lbNext').addEventListener('click', () => stepView(1));
 

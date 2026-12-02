@@ -128,6 +128,8 @@ def best_copy(members: list[dict]) -> int | None:
     ok = [m for m in members if m.get("status") == "ok"]
     if not ok:
         return None
+    # Экземпляр, который пользователь уже исключил, не советуем, пока есть другие.
+    ok = [m for m in ok if m.get("selection") != "excluded"] or ok
     return max(ok, key=lambda m: (-(m.get("category") or 3),
                                   (m.get("width") or 0) * (m.get("height") or 0),
                                   m.get("sharpness") or 0.0, -m["id"]))["id"]

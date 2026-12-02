@@ -5,6 +5,7 @@
 """
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import numpy as np
@@ -51,13 +52,25 @@ def _clean(value) -> str:
     return text.replace("\x00", "").strip()
 
 
+DATE_RE = re.compile(r"^(\d{4})[:\-./](\d{1,2})[:\-./](\d{1,2})"
+                     r"(?:[ T]+(\d{1,2})\s*:\s*(\d{1,2})(?:\s*:\s*(\d{1,2}))?)?")
+
+
 def _clean_date(value) -> str:
+    """Дата EXIF в виде ГГГГ-ММ-ДД ЧЧ:ММ:СС. Сканеры пишут время и как «12:38: 5» — пробел вместо нуля."""
     text = _clean(value)
-    if len(text) >= 10 and text[4] == ":" and text[7] == ":":
-        text = text[:4] + "-" + text[5:7] + "-" + text[8:]
-    if text.startswith("0000"):
+    match = DATE_RE.match(text)
+    if not match:
+        return "" if text.startswith("0000") else text
+    year, month, day = (int(match.group(i)) for i in (1, 2, 3))
+    if year == 0 or not (1 <= month <= 12 and 1 <= day <= 31):
         return ""
-    return text
+    result = f"{year:04d}-{month:02d}-{day:02d}"
+    if match.group(4) is not None:
+        hour, minute, second = int(match.group(4)), int(match.group(5)), int(match.group(6) or 0)
+        if hour < 24 and minute < 60 and second < 62:
+            result += f" {hour:02d}:{minute:02d}:{second:02d}"
+    return result
 
 
 def read_meta(img: Image.Image) -> dict:
