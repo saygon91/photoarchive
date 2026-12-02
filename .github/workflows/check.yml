@@ -1,0 +1,145 @@
+# Проверка, что ФотоАрхив ставится и запускается по README на Windows и Linux.
+# На macOS проект проверяется локально.
+name: check
+
+on:
+  push:
+    paths:
+      - "Everyday/**"
+      - ".github/workflows/check.yml"
+  workflow_dispatch:
+
+jobs:
+  windows:
+    name: Windows, Python ${{ matrix.python }}
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.13"]
+    defaults:
+      run:
+        shell: cmd
+        working-directory: Everyday
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+
+      - name: Окружение (как в README)
+        run: python -m venv .venv
+
+      - name: Установка библиотек (как в README)
+        run: .venv\Scripts\python -m pip install -r requirements.txt
+
+      - name: Тесты
+        run: .venv\Scripts\python -m pytest -q
+
+      - name: Проверочный набор, вывод в кодировке русской консоли cp866
+        env:
+          PYTHONIOENCODING: cp866
+        run: .venv\Scripts\python tools\make_samples.py
+
+      - name: Анализ из командной строки, вывод в кодировке cp1251
+        env:
+          PYTHONIOENCODING: cp1251
+        run: .venv\Scripts\python -m app.cli analyze samples --details
+
+      - name: Запуск run.py и полный цикл через сервер
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $proc = Start-Process -FilePath ".venv\Scripts\python.exe" -ArgumentList "run.py", "--no-browser" `
+            -PassThru -RedirectStandardOutput run.log -RedirectStandardError run.err
+          $base = "http://127.0.0.1:8000"
+          function Call($method, $path, $body) {
+            if ($null -eq $body) { return Invoke-RestMethod -Method $method -Uri "$base$path" }
+            $json = [Text.Encoding]::UTF8.GetBytes(($body | ConvertTo-Json -Depth 5))
+            return Invoke-RestMethod -Method $method -Uri "$base$path" -ContentType "application/json; charset=utf-8" -Body $json
+          }
+          try {
+            $up = $false
+            for ($i = 0; $i -lt 60; $i++) {
+              Start-Sleep -Milliseconds 500
+              try { if ((Call GET "/api/health" $null).ok) { $up = $true; break } } catch { }
+            }
+            if (-not $up) { throw "Сервер не поднялся за 30 секунд" }
+            $page = Invoke-WebRequest -Uri "$base/"
+            if ($page.StatusCode -ne 200) { throw "Страница не открылась" }
+
+            # путь в кавычках, как при «Копировать как путь» в проводнике Windows
+            $folder = '"' + (Resolve-Path samples).Path + '"'
+            $scan = Call POST "/api/scan" @{ path = $folder }
+            if ($scan.total -ne 27) { throw "Ожидалось 27 файлов, получено $($scan.total)" }
+            for ($i = 0; $i -lt 120; $i++) {
+              Start-Sleep -Milliseconds 500
+              $p = Call GET "/api/progress" $null
+              if ($p.stage -eq "done") { break }
+              if ($p.stage -eq "error") { throw $p.message }
+            }
+            $snap = Call GET "/api/files" $null
+            $s = $snap.stats
+            "Статистика: всего $($s.total), обработано $($s.processed), ошибок $($s.errors), без замечаний $($s.clean), проверить $($s.review), недостатки $($s.defects), точных групп $($s.exact_groups), похожих групп $($s.similar_groups)"
+            if ($s.total -ne 27 -or $s.processed -ne 24 -or $s.errors -ne 3) { throw "Неверные итоги обработки" }
+            if ($s.clean -ne 14 -or $s.review -ne 3 -or $s.defects -ne 7) { throw "Категории отличаются от macOS" }
+            if ($s.exact_groups -ne 1 -or $s.similar_groups -ne 4) { throw "Группы дубликатов отличаются от macOS" }
+
+            $nested = $snap.files | Where-Object { $_.rel_path -eq "вложенная/папка/DSC_0001.JPG" }
+            if (-not $nested) { throw "Файл из вложенной папки с кириллицей не найден" }
+            $thumb = Invoke-WebRequest -Uri "$base/api/thumb/$($nested.id)"
+            if ($thumb.StatusCode -ne 200) { throw "Миниатюра не отдаётся" }
+
+            $ids = @($snap.files | Where-Object { $_.status -eq "ok" -and $_.category -eq 1 } | ForEach-Object { $_.id })
+            $sel = Call POST "/api/selection" @{ ids = $ids; action = "select" }
+            if ($sel.changed -ne 14) { throw "В подборку попало $($sel.changed), ожидалось 14" }
+            $plan = Call POST "/api/rename/preview" @{ template = "F708_OP1_D25_{n:03}"; start = 1 }
+            $done = Call POST "/api/rename/execute" @{ template = "F708_OP1_D25_{n:03}"; start = 1; confirm = $true }
+            if ($done.result.copied -ne 14 -or $done.result.errors.Count -ne 0) { throw "Копирование с новыми именами не прошло" }
+            $reg = Call POST "/api/registry" @{}
+            if ($reg.rows -ne 27) { throw "В реестре $($reg.rows) строк, ожидалось 27" }
+
+            $session = Get-ChildItem output -Directory | Select-Object -First 1
+            $renamed = @(Get-ChildItem (Join-Path $session.FullName "renamed"))
+            if ($renamed.Count -ne 14) { throw "В папке renamed $($renamed.Count) файлов" }
+            if (-not (Test-Path (Join-Path $session.FullName $reg.xlsx))) { throw "Нет файла XLSX" }
+            if (-not (Test-Path (Join-Path $session.FullName $reg.csv))) { throw "Нет файла CSV" }
+            "Полный цикл на Windows пройден: $($renamed.Count) копий, реестр $($reg.xlsx)"
+          }
+          finally {
+            Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
+            "--- вывод run.py:"; Get-Content run.log -ErrorAction SilentlyContinue
+            "--- ошибки run.py:"; Get-Content run.err -ErrorAction SilentlyContinue
+          }
+
+  linux:
+    name: Linux, Python 3.12
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: Everyday
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Установка по README
+        run: |
+          python3 -m venv .venv
+          .venv/bin/python -m pip install -r requirements.txt
+      - name: Тесты
+        run: .venv/bin/python -m pytest -q
+      - name: Проверочный набор и анализ из командной строки
+        run: |
+          .venv/bin/python tools/make_samples.py
+          .venv/bin/python -m app.cli analyze samples
+      - name: Запуск run.py
+        run: |
+          .venv/bin/python run.py --no-browser > run.log 2>&1 &
+          for i in $(seq 1 60); do
+            sleep 0.5
+            if curl -fs http://127.0.0.1:8000/api/health > /dev/null; then echo "сервер поднялся"; break; fi
+          done
+          curl -fs http://127.0.0.1:8000/api/health
+          curl -fs -o /dev/null http://127.0.0.1:8000/
+          cat run.log
