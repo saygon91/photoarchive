@@ -36,7 +36,8 @@ def main() -> int:
         except (AttributeError, ValueError):
             pass
     if sys.version_info < (3, 10):
-        raise SystemExit("Нужен Python 3.10 или новее. Сейчас: " + sys.version.split()[0])
+        raise SystemExit("Нужен Python 3.11 или новее (на 3.10 — с requirements-loose.txt, см. README). "
+                         "Сейчас: " + sys.version.split()[0])
     try:
         import uvicorn
         from app.api import app
@@ -48,11 +49,11 @@ def main() -> int:
     port = free_port()
     url = f"http://{HOST}:{port}"
     print()
-    print("  ФотоАрхив запущен:", url)
+    print("  ФотоАрхив запущен:", url, flush=True)
     if port != FIRST_PORT:
         print(f"  (порт {FIRST_PORT} занят другой программой, поэтому выбран {port})")
     print("  Чтобы остановить, нажмите Ctrl+C в этом окне.")
-    print()
+    print(flush=True)
     if "--no-browser" not in sys.argv:
         threading.Timer(1.0, lambda: webbrowser.open(url)).start()
     uvicorn.run(app, host=HOST, port=port, log_level="warning")
