@@ -115,7 +115,7 @@ Your own collection works the same way: paste the folder path on the Upload step
 | 6.2 Best-copy recommendation | done, as a hint | Step 3 |
 | 6.3 Metadata: date, author, camera | done (EXIF, IPTC fallback) | large view, register |
 | 6.4 Categorisation by content | not done | — |
-| 6.5 AI-generated description | not done on purpose: the program never goes online | — |
+| 6.5 AI-generated description | not done. The brief allows it with a local model or with the user's explicit consent to send photos to a service; we chose a fully offline tool that the jury can run without keys or accounts | — |
 | 6.6 SHA-256 checksums | done | large view, register |
 | 6.7 Adjustable thresholds | done, with "Recalculate" | Step 2 |
 | 6.8 Kazakh and Russian interface | done, plus English | top-right switch |
