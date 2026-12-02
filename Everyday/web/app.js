@@ -386,7 +386,7 @@ function renderDuplicates() {
       <button class="btn small" data-act="save-distance">Пересчитать</button>
       ${undoButton()}
     </div>
-    <div class="toolbar mass">
+    <div class="toolbar mass nostick">
       <span>Групп, где решение ещё не принято: <b>${openGroups()}</b>.</span>
       <button class="btn small primary" data-act="accept-all" ${openGroups() ? '' : 'disabled'}>★ Принять рекомендации во всех таких группах</button>
       <span class="muted">В каждой группе останется рекомендованный экземпляр, остальные будут исключены. Действие отменяется одной кнопкой.</span>

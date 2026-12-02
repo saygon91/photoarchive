@@ -135,6 +135,7 @@ table { border-collapse: collapse; width: 100%; }
 .toolbar { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; margin: .8rem 0; }
 .toolbar.filters, .toolbar.mass { background: #fff; border: 1px solid var(--line); border-radius: var(--radius); padding: .7rem .9rem; }
 .toolbar.mass { position: sticky; top: 62px; z-index: 10; box-shadow: var(--shadow); }
+.toolbar.mass.nostick { position: static; }
 .toolbar label { display: flex; flex-direction: column; font-size: .85rem; font-weight: 600; gap: .2rem; }
 .toolbar label.inline { flex-direction: row; align-items: center; gap: .5rem; }
 .toolbar label.inline input { width: 5rem; }
