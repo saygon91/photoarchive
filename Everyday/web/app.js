@@ -163,6 +163,10 @@ function go(step) {
   if (step !== 'upload' && !ready()) return;
   S.step = step;
   STEPS.forEach((s) => { $(`#step-${s}`).hidden = s !== step; });
+  const section = $(`#step-${step}`);  // короткое появление шага; при обычных перерисовках не повторяется
+  section.classList.remove('enter');
+  void section.offsetWidth;
+  section.classList.add('enter');
   renderChrome();
   render();
   window.scrollTo({ top: 0 });

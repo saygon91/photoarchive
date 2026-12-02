@@ -6,6 +6,16 @@
 загрузка коллекции → анализ технического качества → дубликаты → отбор → переименование по шаблону →
 реестр XLSX/CSV → статистика.
 
+## In English
+
+**PhotoArchive** is an offline tool for an archivist at the Presidential Archive of Kazakhstan. It takes a folder of
+photos and, in six steps, checks technical quality (blur, exposure, glare, truncated images), finds exact and
+look-alike duplicates, helps select photos, renames them by an archival template and builds an XLSX/CSV register.
+It never changes the originals and never sends photos anywhere. Track: Everyday. Run: `cd Everyday`,
+`python3 -m venv .venv`, `.venv/bin/python -m pip install -r requirements.txt`, `.venv/bin/python run.py`, then press
+"Попробовать на демо-наборе" (try the built-in demo set). The interface is in Russian and Kazakh; the demo video has
+English captions. How Claude Code was used and what it had to fix is logged in `docs/claude-code-log.md`.
+
 ## Демо-видео
 
 [demo.mp4](demo.mp4) — 1 минута 54 секунды, без звука: весь смысл в титрах. Трек и проблема, живая работа
@@ -305,7 +315,7 @@ Everyday/
     storage.py           база сессии SQLite
     config.py            пороги по умолчанию
     cli.py               запуск без интерфейса
-  web/                   index.html, app.js, styles.css, kz.js (казахский словарь)
+  web/                   index.html, app.js, styles.css, kz.js (казахский словарь), chevron.svg
   tests/                 pytest: ядро, сервер, образцы
   tools/make_samples.py  генератор проверочного набора
   docs/decisions.md      принятые решения
