@@ -52,9 +52,9 @@ def exif_bytes(artist: str | None = None, date: str | None = None, model: str | 
                orientation: int | None = None) -> Image.Exif:
     exif = Image.Exif()
     if artist:
-        exif[0x013B] = artist
+        exif[0x013B] = artist.encode("utf-8")  # как пишут камеры и редакторы: UTF-8
     if model:
-        exif[0x010F] = "ФотоАрхив"
+        exif[0x010F] = "Synthetic"
         exif[0x0110] = model
     if orientation:
         exif[0x0112] = orientation
