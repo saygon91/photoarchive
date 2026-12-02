@@ -47,8 +47,16 @@ def _clean(value) -> str:
         fixed = text.encode("latin-1").decode("utf-8")
         if fixed != text:
             text = fixed
-    except (UnicodeEncodeError, UnicodeDecodeError):
+    except UnicodeEncodeError:
         pass
+    except UnicodeDecodeError:
+        # не UTF-8: старые русские программы пишут автора в Windows-1251
+        raw = text.encode("latin-1")
+        high = sum(1 for b in raw if b >= 0xC0)
+        letters = high + sum(1 for b in raw if chr(b).isascii() and chr(b).isalpha())
+        # только если почти все буквы — из верхней половины таблицы: «Müller» трогать нельзя
+        if high >= 3 and high >= 0.6 * letters and all(b < 0x80 or b >= 0xA0 for b in raw):
+            text = raw.decode("cp1251", errors="replace")
     return text.replace("\x00", "").strip()
 
 

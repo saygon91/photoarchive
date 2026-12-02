@@ -83,6 +83,14 @@ def test_input_errors_are_readable(server):
     assert status == 400 and "не найдена" in data["detail"]
 
 
+def test_abandoned_upload_does_not_block(server, tmp_path):
+    base, _ = server
+    assert call(base, "/api/upload/start", raw=b"")[0] == 200  # вкладку закрыли, загрузка не завершена
+    status, data = call(base, "/api/scan", {"path": str(tmp_path)})
+    assert status == 400 and "нет файлов" in data["detail"]  # не 409: новая работа не заблокирована
+    assert call(base, "/api/upload/cancel", raw=b"")[0] == 200
+
+
 def test_empty_folder(server, tmp_path):
     base, _ = server
     status, data = call(base, "/api/scan", {"path": str(tmp_path)})
@@ -159,6 +167,7 @@ def test_full_cycle_by_folder_path(server, samples):
     # отбор и переименование
     assert call(base, "/api/rename/preview", {"template": "A_{n:03}", "start": 1})[0] == 400  # подборка пуста
     ids = [by_name[n]["id"] for n in ("IMG_1025.jpg", "Photo_001.png", "really_png.jpg")]
+    assert call(base, "/api/selection", {"ids": [[1, 2], "x", None], "action": "select"})[0] == 400
     status, data = call(base, "/api/selection", {"ids": ids + [by_name["empty.png"]["id"]], "action": "select"})
     assert status == 200 and data["changed"] == 3  # файл с ошибкой в подборку не попадает
     status, data = call(base, "/api/rename/preview", {"template": "без номера", "start": 1})

@@ -285,3 +285,19 @@ def test_best_copy_does_not_recommend_excluded():
     assert best_copy([{**sharp, "selection": "none"}, soft]) == 1
     assert best_copy([sharp, soft]) == 2
     assert best_copy([sharp, {**soft, "selection": "excluded"}]) == 1  # исключены все — подсказка прежняя
+
+
+def test_review_fixes(tmp_path):
+    from app.analysis import _clean
+
+    # автор в Windows-1251, прочитанный как latin-1, восстанавливается; UTF-8 и латиница не ломаются
+    assert _clean("Иванов".encode("cp1251").decode("latin-1")) == "Иванов"
+    assert _clean("Иванов".encode("utf-8").decode("latin-1")) == "Иванов"
+    assert _clean("Müller") == "Müller" and _clean("John Smith") == "John Smith"
+
+    # сбой чтения исходного файла не удаляет уже существующий файл с целевым именем
+    target = tmp_path / "F1_001.jpg"
+    target.write_bytes(b"keep me")
+    with pytest.raises(FileNotFoundError):
+        rename.copy_verified(tmp_path / "missing.jpg", target, None)
+    assert target.read_bytes() == b"keep me"

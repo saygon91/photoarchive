@@ -58,8 +58,7 @@ class Hub:
         with self.lock:
             if self.progress["stage"] == "processing":
                 raise HTTPException(409, "Обработка ещё идёт. Дождитесь её окончания.")
-            if self.storage is not None and self.storage is not storage:
-                self.storage.close()
+            # Прежнюю базу не закрываем сразу: её ещё могут читать уже начатые запросы превью.
             self.storage = storage
 
     def start_processing(self) -> None:
@@ -172,6 +171,8 @@ def open_session(payload: dict = Body(...)) -> dict:
         raise HTTPException(404, "Сохранённая работа не найдена.")
     if hub.storage is not None and hub.storage.name == name:
         return {"session": session_info(hub.storage)}
+    if hub.progress["stage"] == "processing":
+        raise HTTPException(409, "Обработка ещё идёт. Дождитесь её окончания.")
     storage = Storage(folder)
     hub.switch(storage)
     if storage.count("status = 'pending'"):
@@ -184,7 +185,9 @@ def open_session(payload: dict = Body(...)) -> dict:
 # ---------- 4.1 загрузка ----------
 
 def busy_check() -> None:
-    if hub.progress["stage"] in ("processing", "upload"):
+    # Стадия «upload» новую работу не блокирует: копирование из браузера могло оборваться
+    # (вкладку закрыли или обновили), и новый запуск просто начинает заново.
+    if hub.progress["stage"] == "processing":
         raise HTTPException(409, "Обработка ещё идёт. Дождитесь её окончания.")
 
 
@@ -276,7 +279,10 @@ def upload_files(files: list[UploadFile] = File(...), paths: list[str] = Form(..
     for index, upload in enumerate(files):
         relative = safe_relative(paths[index] if index < len(paths) else "", upload.filename or "file")
         target = root.joinpath(*relative.parts)
-        target.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            target.parent.mkdir(parents=True, exist_ok=True)
+        except OSError:
+            continue  # имя папки не подходит этой системе: файл пропускаем, остальные сохраняем
         for n in range(1, 1000):  # одинаковые имена не перезаписываем, а нумеруем
             candidate = target if n == 1 else target.with_name(f"{target.stem} ({n}){target.suffix}")
             try:
@@ -286,6 +292,8 @@ def upload_files(files: list[UploadFile] = File(...), paths: list[str] = Form(..
                 break
             except FileExistsError:
                 continue
+            except OSError:
+                break  # недопустимое имя файла: ошибка в одном файле не останавливает остальные
     hub.progress = {"stage": "upload", "done": hub.progress["done"] + saved,
                     "total": hub.progress["total"], "message": ""}
     return {"saved": saved}
@@ -468,7 +476,8 @@ def selection(payload: dict = Body(...)) -> dict:
     if not action:
         raise HTTPException(400, "Неизвестное действие.")
     files = {f["id"]: f for f in storage.files() if f["status"] == "ok"}
-    ids = [i for i in (payload.get("ids") or []) if i in files]
+    given = payload.get("ids") if isinstance(payload.get("ids"), list) else []
+    ids = [i for i in given if isinstance(i, int) and not isinstance(i, bool) and i in files]
     skipped = 0
     if payload.get("keep_excluded") and action[0] == "selected":
         # массовое «в подборку» не отменяет исключения, сделанные пользователем раньше (например, дубликаты)

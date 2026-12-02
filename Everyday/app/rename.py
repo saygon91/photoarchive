@@ -119,8 +119,10 @@ def build_plan(files: list[dict], template: str, start, target_dir: Path,
 def copy_verified(source: Path, target: Path, expected_sha: str | None) -> str:
     """Копирует файл без перезаписи и сверяет SHA-256 копии с оригиналом. Возвращает хэш."""
     src_hash = hashlib.sha256()
+    created = False  # удалять при сбое можно только копию, которую создал этот вызов
     try:
         with open(source, "rb") as src, open(target, "xb") as dst:  # "x": не открывать существующий
+            created = True
             while True:
                 block = src.read(1 << 20)
                 if not block:
@@ -134,7 +136,8 @@ def copy_verified(source: Path, target: Path, expected_sha: str | None) -> str:
     except FileExistsError:
         raise
     except Exception:
-        target.unlink(missing_ok=True)  # убираем только свою недописанную копию
+        if created:
+            target.unlink(missing_ok=True)  # убираем только свою недописанную копию
         raise
     if copy_hash.hexdigest() != src_hash.hexdigest():
         target.unlink(missing_ok=True)
