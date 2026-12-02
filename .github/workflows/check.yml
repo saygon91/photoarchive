@@ -99,11 +99,14 @@ jobs:
             $reg = Call POST "/api/registry" @{}
             if ($reg.rows -ne 27) { throw "В реестре $($reg.rows) строк, ожидалось 27" }
 
-            $session = Get-ChildItem output -Directory | Select-Object -First 1
-            $renamed = @(Get-ChildItem (Join-Path $session.FullName "renamed"))
+            $session = $snap.session.folder  # папка именно этой сессии: в output уже есть сессия от шага CLI
+            $renamed = @(Get-ChildItem (Join-Path $session "renamed"))
             if ($renamed.Count -ne 14) { throw "В папке renamed $($renamed.Count) файлов" }
-            if (-not (Test-Path (Join-Path $session.FullName $reg.xlsx))) { throw "Нет файла XLSX" }
-            if (-not (Test-Path (Join-Path $session.FullName $reg.csv))) { throw "Нет файла CSV" }
+            if (-not (Test-Path (Join-Path $session $reg.xlsx))) { throw "Нет файла XLSX" }
+            if (-not (Test-Path (Join-Path $session $reg.csv))) { throw "Нет файла CSV" }
+            $again = $null
+            try { Call POST "/api/rename/execute" @{ template = "F708_OP1_D25_{n:03}"; start = 1; confirm = $true } | Out-Null; $again = "нет отказа" } catch { $again = "отказ" }
+            if ($again -ne "отказ") { throw "Повторное копирование с теми же именами должно быть отклонено" }
             "Полный цикл на Windows пройден: $($renamed.Count) копий, реестр $($reg.xlsx)"
           }
           finally {
