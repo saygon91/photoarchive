@@ -152,7 +152,7 @@ def make_samples(out: Path) -> list[tuple[str, str]]:
     ImageDraw.Draw(mask).ellipse([60, 60, 840, 840], fill=255)
     rgba.putalpha(mask)
     rgba.save(out / "logo_alpha.png")
-    note("logo_alpha.png", "PNG с прозрачностью: фон превью белый")
+    note("logo_alpha.png", "PNG с прозрачностью: фон превью белый; много белого — требует проверки")
 
     scene(17, (1200, 1600)).rotate(90, expand=True).save(
         out / "rotated_exif.jpg", quality=90, exif=exif_bytes(orientation=6))
