@@ -184,15 +184,18 @@ def measure(gray: np.ndarray) -> dict:
         "sharpness": 0.0,
         "edges": 0.0,
         "lost_share": 0.0,
+        "glare_share": 0.0,
     }
-    # Оборванный JPEG декодер дорисовывает ровной серой заливкой: считаем однотонные строки снизу.
+    # Оборванный JPEG декодер дорисовывает ровной серой заливкой (яркость 128): считаем такие строки снизу.
+    # Белые или чёрные поля скана под это условие не попадают.
     flat_rows = 0
-    for value in g.std(axis=1)[::-1]:
-        if value >= 2.0:
+    for spread, level in zip(g.std(axis=1)[::-1], g.mean(axis=1)[::-1]):
+        if spread >= 2.0 or abs(level - 128.0) > 8.0:
             break
         flat_rows += 1
     if flat_rows < g.shape[0]:
         result["lost_share"] = flat_rows / g.shape[0]
+    result["glare_share"] = glare_share(g)
     if g.shape[0] >= 3 and g.shape[1] >= 3:
         center = g[1:-1, 1:-1]
         laplacian = g[:-2, 1:-1] + g[2:, 1:-1] + g[1:-1, :-2] + g[1:-1, 2:] - 4.0 * center
@@ -201,6 +204,61 @@ def measure(gray: np.ndarray) -> dict:
         gy = g[2:, 1:-1] - g[:-2, 1:-1]
         result["edges"] = float((np.hypot(gx, gy) > EDGE_STEP).mean())
     return result
+
+
+def glare_share(g: np.ndarray) -> float:
+    """Доля кадра под самым большим светлым размытым пятном (блик, локальная засветка).
+
+    Кадр делится на клетки. «Ядро» пятна — связные клетки, которые светлые (средняя яркость от 215)
+    и гладкие (разброс до 4). Пятно считается бликом, если вокруг ядра идёт светлый гладкий ореол
+    (не меньше 80 % соседних клеток) и ядро не упирается в край кадра: так блик отличается от белого
+    неба, листа бумаги или рубашки, у которых резкая граница. Параметры подобраны на коллекции
+    организаторов: 19 снимков с бликом, размеченных вручную, и 120 без него.
+    """
+    h, w = g.shape
+    step = max(4, round(max(h, w) / 64))
+    rows, cols = h // step, w // step
+    if rows < 6 or cols < 6:
+        return 0.0
+    cells = g[:rows * step, :cols * step].reshape(rows, step, cols, step).transpose(0, 2, 1, 3)
+    cells = cells.reshape(rows, cols, step * step)
+    mean, spread = cells.mean(axis=2), cells.std(axis=2)
+    core = (mean >= 215.0) & (spread <= 4.0)
+    halo_ok = (mean >= 160.0) & (spread <= 12.0)
+    seen = np.zeros_like(core)
+    best = 0.0
+    for y0, x0 in zip(*np.nonzero(core)):
+        if seen[y0, x0]:
+            continue
+        seen[y0, x0] = True
+        stack, spot = [(int(y0), int(x0))], []
+        while stack:
+            y, x = stack.pop()
+            spot.append((y, x))
+            for yy, xx in ((y + 1, x), (y - 1, x), (y, x + 1), (y, x - 1)):
+                if 0 <= yy < rows and 0 <= xx < cols and core[yy, xx] and not seen[yy, xx]:
+                    seen[yy, xx] = True
+                    stack.append((yy, xx))
+        share = len(spot) / (rows * cols)
+        if share <= best or len(spot) < 4:
+            continue
+        ys, xs = [p[0] for p in spot], [p[1] for p in spot]
+        if min(ys) == 0 or max(ys) == rows - 1 or min(xs) == 0 or max(xs) == cols - 1:
+            continue
+        mask = np.zeros_like(core)
+        mask[ys, xs] = True
+        ring = mask.copy()
+        for _ in range(3):
+            grown = ring.copy()
+            grown[1:] |= ring[:-1]
+            grown[:-1] |= ring[1:]
+            grown[:, 1:] |= ring[:, :-1]
+            grown[:, :-1] |= ring[:, 1:]
+            ring = grown
+        ring &= ~mask
+        if ring.any() and float(halo_ok[ring].mean()) >= 0.8:
+            best = share
+    return best
 
 
 def analyse_image(rgb: Image.Image) -> tuple[dict, Image.Image]:
@@ -239,6 +297,8 @@ def classify(metrics: dict, thresholds: dict) -> tuple[int, list[dict]]:
             }
             if key == "lost":
                 found[key]["text"] += f" (около {round(value * 100)} % высоты)"
+            if key == "glare":
+                found[key]["text"] += f" (около {max(1, round(value * 100))} % кадра)"
     # Одна причина на явление: из пары «средняя яркость / доля точек» остаётся более сильная.
     for a, b in (("brightness_low", "dark_share"), ("brightness_high", "bright_share")):
         if a in found and b in found:
@@ -247,6 +307,9 @@ def classify(metrics: dict, thresholds: dict) -> tuple[int, list[dict]]:
     # У почти однотонного кадра резкость мала по определению — «размытие» для него не причина.
     if found.get("contrast", {}).get("level") == 2:
         found.pop("sharpness", None)
+    # На сильно размытом кадре гладко всё, и светлые места похожи на блик — блик там не сообщаем.
+    if found.get("sharpness", {}).get("level") == 2:
+        found.pop("glare", None)
     reasons = sorted(found.values(), key=lambda r: -r["level"])
     category = 1 + max((r["level"] for r in reasons), default=0)
     return category, reasons

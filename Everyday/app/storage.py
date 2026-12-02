@@ -23,7 +23,7 @@ CREATE TABLE IF NOT EXISTS files (
     format TEXT, pil_format TEXT, width INTEGER, height INTEGER, mode TEXT, frames INTEGER,
     author TEXT, shot_date TEXT, camera TEXT,
     brightness REAL, dark_share REAL, bright_share REAL, sharpness REAL, contrast REAL, edges REAL,
-    lost_share REAL, sig TEXT,
+    lost_share REAL, glare_share REAL, sig TEXT,
     dhash TEXT, category INTEGER, reasons TEXT NOT NULL DEFAULT '[]',
     exact_group INTEGER, similar_group INTEGER,
     selection TEXT NOT NULL DEFAULT 'none', new_name TEXT
@@ -43,7 +43,7 @@ CREATE TABLE IF NOT EXISTS renames (
 FILE_COLUMNS = {
     "rel_path", "name", "src_path", "size", "sha256", "status", "error", "format", "pil_format",
     "width", "height", "mode", "frames", "author", "shot_date", "camera", "brightness", "dark_share",
-    "bright_share", "sharpness", "contrast", "edges", "lost_share", "sig", "dhash", "category", "reasons", "exact_group",
+    "bright_share", "sharpness", "contrast", "edges", "lost_share", "glare_share", "sig", "dhash", "category", "reasons", "exact_group",
     "similar_group", "selection", "new_name",
 }
 SELECTIONS = ("none", "selected", "excluded")
@@ -77,7 +77,7 @@ class Storage:
         with self.lock, self.conn:
             self.conn.executescript(SCHEMA)
             have = {r["name"] for r in self.conn.execute("PRAGMA table_info(files)")}
-            for column, kind in (("lost_share", "REAL"), ("sig", "TEXT")):
+            for column, kind in (("lost_share", "REAL"), ("glare_share", "REAL"), ("sig", "TEXT")):
                 if column not in have:  # сессии, созданные более ранней версией
                     self.conn.execute(f"ALTER TABLE files ADD COLUMN {column} {kind}")
 

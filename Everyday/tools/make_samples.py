@@ -172,10 +172,11 @@ def make_samples(out: Path) -> list[tuple[str, str]]:
 
     glare = np.asarray(scene(3, (1200, 900))).astype(np.float32)
     yy, xx = np.mgrid[0:900, 0:1200]
-    spot = np.exp(-(((xx - 420) / 170.0) ** 2 + ((yy - 380) / 150.0) ** 2))[..., None]
-    Image.fromarray(np.clip(glare + 330 * spot, 0, 255).astype(np.uint8)).save(
+    spot = np.exp(-(((xx - 420) / 240.0) ** 2 + ((yy - 380) / 216.0) ** 2))[..., None]
+    alpha = np.clip(1.8 * spot, 0, 1)  # блик выбеливает середину и размывает детали вокруг
+    Image.fromarray(np.clip(glare * (1 - alpha) + 255 * alpha, 0, 255).astype(np.uint8)).save(
         out / "Photo_001_blik.jpg", quality=90)
-    note("Photo_001_blik.jpg", "копия Photo_001.png с бликом: попадает в одну группу похожих")
+    note("Photo_001_blik.jpg", "блик — категория 3; копия Photo_001.png, попадает с ней в одну группу")
     return notes
 
 

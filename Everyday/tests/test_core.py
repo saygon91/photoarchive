@@ -95,6 +95,13 @@ def test_quality_categories(session):
     assert cut["category"] == 3 and 0.38 < cut["lost_share"] < 0.42
     assert "lost" in {r["key"] for r in cut["reasons"]}
     assert files["IMG_1025.jpg"]["lost_share"] == 0
+    # блик: светлое размытое пятно; у исходного снимка и у засвеченного целиком его нет
+    blik = files["Photo_001_blik.jpg"]
+    assert blik["category"] == 3 and "glare" in {r["key"] for r in blik["reasons"]}
+    assert files["Photo_001.png"]["glare_share"] == 0
+    assert "glare" not in {r["key"] for r in files["overexposed.jpg"]["reasons"]}
+    # белые поля вокруг изображения — не блик и не обрыв
+    assert not {"glare", "lost"} & {r["key"] for r in files["logo_alpha.png"]["reasons"]}
 
 
 def test_metadata_from_exif(session):

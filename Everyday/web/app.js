@@ -281,7 +281,8 @@ function metricsText(f) {
   return `Яркость ${Math.round(f.brightness)} из 255 · резкость ${Math.round(f.sharpness)} ·
     разброс яркости ${Math.round(f.contrast)} · детали ${pct(f.edges)}<br>
     очень тёмных точек ${pct(f.dark_share)} · пересвеченных ${pct(f.bright_share)}${
-    f.lost_share > 0.005 ? ` · оборвано снизу ${pct(f.lost_share)}` : ''}`;
+    f.lost_share > 0.005 ? ` · оборвано снизу ${pct(f.lost_share)}` : ''}${
+    f.glare_share > 0.005 ? ` · светлое пятно ${pct(f.glare_share)}` : ''}`;
 }
 function renderAnalysis() {
   const st = S.stats;
