@@ -1,19 +1,21 @@
 # Saygon.dev — Claude Code Build Day Astana
 
-Репозиторий команды Saygon.dev на хакатоне Claude Code Build Day Astana, 2 декабря 2026 года.
+Team repository for Claude Code Build Day Astana, 2 December 2026.
+Each project lives in a folder named after its track and has its own README.
 
-Каждый проект лежит в папке с названием своего трека. В папке проекта есть свой README: что делает решение,
-как установить, запустить и проверить.
+## Projects
 
-## Проекты
-
-| Трек | Папка | Проект | Что делает |
+| Track | Folder | Project | What it does |
 |---|---|---|---|
-| Everyday | [Everyday/](Everyday/) | ФотоАрхив (кейс «Archive Space») | Локальная программа для подготовки фотодокументов к архивному хранению: анализ технического качества, дубликаты, отбор, переименование по шаблону, реестр XLSX/CSV |
+| Everyday | [Everyday/](Everyday/) | PhotoArchive (case "Archive Space") | An offline tool that prepares photo documents for archival storage: technical quality check, duplicates, selection, renaming by template, XLSX/CSV register |
 
-## Быстрый запуск ФотоАрхива
+- English README: [Everyday/README.md](Everyday/README.md)
+- Русская версия: [Everyday/README_RU.md](Everyday/README_RU.md)
+- Demo video (English captions): [Everyday/demo.mp4](Everyday/demo.mp4)
 
-Нужен Python 3.11 или новее. Подробности, запуск на Windows и проверка за 5 минут — в [Everyday/README.md](Everyday/README.md).
+## Quick start
+
+Python 3.11 or newer. Details, Windows commands and a 5-minute check are in the project README.
 
 ```
 cd Everyday
@@ -22,6 +24,4 @@ python3 -m venv .venv
 .venv/bin/python run.py
 ```
 
-## Ключи
-
-Программа не использует ключи API и не обращается в сеть: жюри запускает её без аккаунтов и подписок.
+The program uses no API keys and never connects to the network: the jury runs it without any accounts.

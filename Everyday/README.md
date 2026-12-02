@@ -1,81 +1,45 @@
-# ФотоАрхив
+# PhotoArchive (ФотоАрхив)
 
-Трек **Everyday**, кейс «Archive Space — ФотоАрхив». Хакатон Claude Code Build Day Astana, 2 декабря 2026 года.
+Track **Everyday**, case "Archive Space — PhotoArchive". Claude Code Build Day Astana, 2 December 2026.
 
-Локальная программа для предварительной обработки фотодокументов перед архивным хранением:
-загрузка коллекции → анализ технического качества → дубликаты → отбор → переименование по шаблону →
-реестр XLSX/CSV → статистика.
+> Full Russian version with more detail: [README_RU.md](README_RU.md).
 
-## In English
+A local, offline tool that prepares photo documents for archival storage:
+load a collection → technical quality check → duplicates → selection → rename by template →
+XLSX/CSV register → statistics.
 
-**PhotoArchive** is an offline tool for an archivist at the Presidential Archive of Kazakhstan. It takes a folder of
-photos and, in six steps, checks technical quality (blur, exposure, glare, truncated images), finds exact and
-look-alike duplicates, helps select photos, renames them by an archival template and builds an XLSX/CSV register.
-It never changes the originals and never sends photos anywhere. Track: Everyday. Run: `cd Everyday`,
-`python3 -m venv .venv`, `.venv/bin/python -m pip install -r requirements.txt`, `.venv/bin/python run.py`, then press
-"Попробовать на демо-наборе" (try the built-in demo set). The interface is in Russian and Kazakh; the demo video has
-English captions. How Claude Code was used and what it had to fix is logged in `docs/claude-code-log.md`.
+**Demo video:** [demo.mp4](demo.mp4) — under 90 seconds, English captions, no voice-over. The screen is recorded
+automatically from the real interface on the organisers' collection; every number in the captions comes from that run.
 
-## Демо-видео
+![Step 2. Analysis](docs/img/02-analiz.jpg)
 
-[demo.mp4](demo.mp4) — 78 секунд, английские титры, без голоса, с фоновой музыкой. Трек и проблема, живая работа
-программы на коллекции организаторов (150 файлов), вклад Claude Code. Экран записан автоматически с настоящего
-интерфейса, все числа в титрах взяты из этого же прогона. Музыка и звуковые эффекты сгенерированы кодом,
-чужих записей в ролике нет.
+## Who it is for and what changes
 
-## Для кого и зачем
+**User:** an archivist at the Archive of the President of the Republic of Kazakhstan who prepares digital photos
+for storage. No technical training is needed: everything happens in a browser window, step by step.
 
-**Пользователь** — сотрудник Архива Президента Республики Казахстан, который готовит цифровые фотографии
-к сдаче на хранение. Технической подготовки не требуется: всё делается в окне браузера, шаг за шагом.
+**Problem:** today the collection is reviewed by hand — every photo is opened, sharpness and exposure are judged by
+eye, duplicates are found from memory, files are renamed one by one and a spreadsheet is kept manually.
 
-**Проблема.** Сейчас коллекцию просматривают вручную: открывают каждый снимок, на глаз оценивают резкость
-и яркость, ищут повторы, переименовывают файлы по одному и вручную ведут таблицу. Это долго, и в таблице
-появляются ошибки.
-
-**Что меняется.**
-
-| Задача | Вручную | В ФотоАрхиве |
+| Task | By hand | In PhotoArchive |
 |---|---|---|
-| Найти битые файлы | открывать каждый | отдельный список с причиной по каждому файлу |
-| Оценить резкость и яркость | на глаз, по одному | категория и причина у каждого снимка сразу после загрузки |
-| Найти точные копии под разными именами | практически невозможно | группы по контрольной сумме SHA-256 |
-| Найти похожие снимки | по памяти | группы с показом рядом и подсказкой лучшего экземпляра |
-| Переименовать по шаблону | по одному файлу | пакетом, с предпросмотром и защитой от совпадения имён |
-| Составить реестр | вручную в Excel | одной кнопкой, XLSX и CSV |
+| Find broken files | open each one | a separate list with a reason per file |
+| Judge sharpness and exposure | by eye, one by one | a category and a plain-language reason for every photo |
+| Find exact copies under different names | practically impossible | groups by SHA-256 checksum |
+| Find look-alike photos | from memory | groups shown side by side, with a suggested best copy |
+| Rename by template | file by file | in one batch, with a preview and name-clash protection |
+| Build the register | manually in Excel | one button, XLSX and CSV |
 
-Тестовая коллекция организаторов (150 файлов) обрабатывается на ноутбуке за 2–9 секунд в зависимости от того,
-чем ещё занят компьютер; фактическое время программа показывает после обработки. Программа нашла в ней
-11 файлов, которые не открываются, 57 снимков с признаками недостатков, 2 группы точных дубликатов
-и 60 групп похожих снимков. Решения остаются за человеком: программа ничего не удаляет и не исключает сама.
+On the organisers' test collection (150 files) processing takes 2–9 seconds on a laptop. The program found
+11 files that cannot be opened, 57 photos with signs of defects, 2 exact-duplicate groups and 60 look-alike groups.
+Decisions stay with the human: the program never deletes or excludes anything on its own.
 
-## Место в работе архива
+## Run
 
-ФотоАрхив — это шаг предварительной приёмки: он стоит между поступлением партии фотографий и их загрузкой
-в основную систему электронного архива. Сотрудник получает партию, прогоняет её через программу и передаёт дальше
-уже отобранные снимки с архивными именами и реестр с контрольными суммами. Программа ставится на компьютер
-архивиста или на локальный сервер отдела и не требует интернета. Интеграции с архивными системами в прототипе нет;
-формат обмена — папка с копиями и реестр XLSX/CSV.
+You need **Python 3.11 or newer** (checked on 3.11–3.15). Internet is needed only to install the libraries;
+the program itself never connects to the network. All commands run inside the `Everyday` folder.
 
-## Как это выглядит
-
-Снимки экрана сделаны на проверочном наборе из `tools/make_samples.py` (картинки нарисованы кодом).
-
-![Шаг 2. Результаты анализа](docs/img/02-analiz.jpg)
-
-![Шаг 3. Дубликаты](docs/img/03-dublikaty.jpg)
-
-![Шаг 4. Отбор](docs/img/04-otbor.jpg)
-
-![Шаг 6. Реестр и статистика](docs/img/06-reestr.jpg)
-
-## Запуск
-
-Нужен **Python 3.11 или новее** (проверено на 3.11, 3.12, 3.13, 3.14 и 3.15). Интернет нужен только
-для установки библиотек; сама программа в сеть не обращается.
-
-Все команды выполняются в папке `Everyday`.
-
-**Windows** (командная строка или PowerShell):
+**Windows** (cmd or PowerShell):
 
 ```
 cd Everyday
@@ -84,9 +48,9 @@ py -3 -m venv .venv
 .venv\Scripts\python run.py
 ```
 
-Если команда `py` не найдена, замените первую строку на `python -m venv .venv`.
+If `py` is not found, use `python -m venv .venv` for the first line.
 
-**macOS и Linux:**
+**macOS and Linux:**
 
 ```
 cd Everyday
@@ -95,232 +59,176 @@ python3 -m venv .venv
 .venv/bin/python run.py
 ```
 
-После запуска браузер сам откроет страницу `http://127.0.0.1:8000`. Если порт 8000 занят, программа
-возьмёт следующий свободный и напишет адрес в окне запуска. Остановить программу — `Ctrl+C` в этом окне.
+The browser opens `http://127.0.0.1:8000` by itself (if port 8000 is busy, the next free one is used and printed).
+Stop with `Ctrl+C`. If pinned versions do not install on your Python (for example 3.10), use
+`requirements-loose.txt` instead.
 
-Если на вашей версии Python закреплённые версии библиотек не ставятся (например, на Python 3.10),
-установите их без закрепления: `python -m pip install -r requirements-loose.txt`. На Python 3.10 тесты
-с этим набором проходят.
+**Interface language:** buttons `РУС / ҚАЗ / EN` in the top-right corner. With a non-Russian browser the interface
+starts in English automatically.
 
-## Как проверить основной сценарий за 5 минут
+## Check the main scenario in 5 minutes
 
-1. Создайте проверочный набор из 27 файлов (тем же Python из `.venv`):
-   Windows — `.venv\Scripts\python tools\make_samples.py`, macOS и Linux — `.venv/bin/python tools/make_samples.py`.
-   Появится папка `Everyday/samples`, полный путь к ней печатается в окне. Набор рисуется кодом, сеть не нужна.
-2. Запустите программу (`run.py`, как в разделе «Запуск»). На шаге **«Загрузка»** вставьте путь к папке `samples` и нажмите
-   «Начать обработку». Ожидаемо: «Загружено: 27 файлов. Успешно обработано: 24. С ошибками обработки: 3».
-   Короче: пункты 1 и 2 заменяет одна кнопка **«Попробовать на демо-наборе (27 снимков)»** на шаге «Загрузка» —
-   она сама создаёт набор и запускает обработку.
-3. Шаг **«Анализ»**: 14 без замечаний, 3 требуют проверки, 7 с признаками недостатков, 3 с ошибкой.
-   У `blur_strong.jpg` причина «Сильное размытие», у `dark_room.jpg` — «Снимок очень тёмный»,
-   у `obryv_DSC_0001.jpg` — «Нижняя часть кадра не содержит изображения», у `Photo_001_blik.jpg` — блик.
-   Три файла (`broken_truncated.jpg`, `not_a_photo.jpg`, `empty.png`) — «Ошибка обработки» с причиной.
-4. Шаг **«Дубликаты»**: одна группа точных копий (`IMG_1025.jpg` и `KOPIYA_bez_nazvaniya.jpg`) и четыре
-   группы похожих. Нажмите «Сравнить крупно», затем «Оставить этот» — или «Принять рекомендации во всех таких группах».
-5. Шаг **«Отбор»**: нажмите «★ Отобрать все без замечаний (кроме исключённых дубликатов)». В подборку попадут
-   только снимки без замечаний, по которым решения ещё не было; экземпляры, исключённые на шаге «Дубликаты»,
-   останутся исключёнными. Затем «Отменить последнее действие» и снова та же кнопка. В крупном просмотре работают
-   клавиши `1` (в подборку и дальше), `2` (исключить и дальше), `0` (сбросить решение), а кнопка
-   «Показать зоны дефектов» подсвечивает пересвет, провалы в тенях и оборванную часть кадра.
-6. Шаг **«Переименование»**: оставьте шаблон `F708_OP1_D25_{n:03}`, нажмите «Показать новые имена»,
-   отметьте подтверждение и нажмите «Скопировать с новыми именами». Копии появятся в
-   `Everyday/output/<дата_время>/renamed/`. У `really_png.jpg` новое имя заканчивается на `.png`:
-   расширение берётся по фактическому формату. Повторное нажатие с тем же шаблоном даст отказ с причиной —
-   существующие файлы не перезаписываются.
-7. Шаг **«Реестр и статистика»**: нажмите «Сформировать реестр». Файлы `reestr_….xlsx` и `reestr_….csv`
-   скачиваются по кнопкам и уже лежат в папке результатов.
+1. Start the program and press **"Try the demo set (27 photos)"** on the Upload step. It draws 27 test images with
+   code (sharp, blurred, dark, overexposed, with glare, truncated, duplicates, broken files) and processes them.
+   Expected: "Loaded: 27 files. Processed successfully: 24. Failed to process: 3".
+2. **Analysis:** 14 with no remarks, 3 need review, 7 with signs of defects, 3 errors. `blur_strong.jpg` — heavy
+   blur, `dark_room.jpg` — very dark, `obryv_DSC_0001.jpg` — the bottom of the frame has no image,
+   `Photo_001_blik.jpg` — glare. The three broken files are listed with reasons.
+3. **Duplicates:** one exact-copy group (`IMG_1025.jpg` and `KOPIYA_bez_nazvaniya.jpg`) and four look-alike groups.
+   Press "Compare large", then "Keep this one" — or "Accept recommendations in all such groups".
+4. **Selection:** press "★ Select all with no remarks (except excluded duplicates)". Copies excluded on the previous
+   step stay excluded. Try "Undo last action". In the large view keys `1` / `2` / `0` select, exclude and reset;
+   "Show defect zones" highlights overexposure, crushed shadows and the truncated part of the frame.
+5. **Renaming:** keep the template `F708_OP1_D25_{n:03}`, press "Show new names", tick the confirmation and press
+   "Copy with new names". Copies appear in `Everyday/output/<date_time>/renamed/`; `really_png.jpg` gets `.png`
+   because the extension follows the actual format. Running it again with the same template is refused with a reason:
+   existing files are never overwritten.
+6. **Register and statistics:** press "Build the register". `reestr_….xlsx` and `reestr_….csv` can be downloaded and
+   already sit in the results folder. The register itself is in Russian — it is the document handed over to the archive.
 
-Автоматическая проверка: `.venv/bin/python -m pytest` (Windows: `.venv\Scripts\python -m pytest`) — 40 тестов, от 5 секунд (на занятом компьютере — до минуты). Они проходят тот же сценарий,
-в том числе настоящими HTTP-запросами к серверу, и сверяют, что исходная папка не изменилась ни на байт.
+Automated check: `.venv/bin/python -m pytest` (Windows: `.venv\Scripts\python -m pytest`) — 40 tests. They run the
+same scenario, including real HTTP requests to the server, and verify that the source folder did not change by a byte.
 
-Без интерфейса: `.venv/bin/python -m app.cli analyze <папка> --details`
-(Windows: `.venv\Scripts\python -m app.cli analyze <папка> --details`) печатает сводку и метрики каждого файла
-и пишет реестр.
+Your own collection works the same way: paste the folder path on the Upload step or pick the folder in the browser.
 
-На своей коллекции порядок тот же: на шаге «Загрузка» укажите путь к папке с фотографиями или выберите её
-кнопкой.
+## Requirements coverage (sections of the brief)
 
-## Что сделано по пунктам ТЗ
-
-| Пункт ТЗ | Статус | Где в интерфейсе |
+| Brief item | Status | Where |
 |---|---|---|
-| 4.1 Пакетная загрузка из папки | сделано, два способа: путь к папке или выбор папки в браузере | шаг 1 «Загрузка» |
-| 4.1 Подсчёт файлов, ход обработки | сделано | шаг 1: полоса «N из M», итог «Загружено…» |
-| 4.1 Формат, размер, разрешение, исходные имена | сделано; формат определяется по содержимому, а не по расширению | шаг 2 «Анализ», таблица |
-| 4.1 Предварительный просмотр | сделано; серверные JPEG-превью, в том числе для TIFF, 16 бит и CMYK | миниатюры на шагах 2–4, крупный просмотр по нажатию |
-| 4.1 Файлы, недоступные для обработки | сделано, с причиной на русском | шаг 2, плитка «Ошибка обработки» |
-| 4.1 Продолжение при ошибке в файле | сделано | проверяется тестами и на коллекции организаторов (11 битых из 150) |
-| 4.2 Шесть признаков недостатков и три категории | сделано; к ним добавлены блик и обрыв изображения | шаг 2: категория, причина, показатели |
-| 4.2 Результат и причина по каждому снимку | сделано | шаг 2 и карточки на шаге 4 |
-| 4.2 Рекомендательный характер | указано явно | шаг 2 (жёлтая плашка), крупный просмотр, реестр, подвал |
-| 4.3 Точные дубликаты при любом имени | сделано, SHA-256 | шаг 3 «Дубликаты», группы «Т-…» |
-| 4.3 Группировка и показ для сравнения | сделано | шаг 3, кнопка «Сравнить крупно» |
-| 4.3 Выбор экземпляра пользователем | сделано | «Оставить этот» в группе |
-| 4.3 Без автоматического удаления | ничего не удаляется и не исключается без команды пользователя | — |
-| 4.4 Просмотр, отбор, исключение | сделано | шаг 4 «Отбор» |
-| 4.4 Отмена решения | сделано, журнал решений в базе сессии | «Отменить последнее действие», «Вернуть» |
-| 4.4 Фильтры по результатам проверки | сделано: категория, дубликаты, решение, файлы с ошибками | шаг 4, панель фильтров |
-| 4.4 Итоговая подборка | только то, что пользователь включил сам | счётчик «В подборке» |
-| 4.4 Быстрый отбор | кнопка «Отобрать все без замечаний (кроме исключённых дубликатов)»; клавиши `1` / `2` / `0` в крупном просмотре; поиск по имени | шаг 4, шаг 2 |
-| 4.5 Шаблон, начальный номер, нумерация | сделано: `{n}`, `{n:03}`, `{n:04}`; шаблон можно собрать из полей «Фонд / Опись / Дело» | шаг 5 «Переименование» |
-| 4.5 Фактическое расширение | сделано | шаг 5, таблица предпросмотра |
-| 4.5 Предпросмотр, защита от одинаковых имён, подтверждение | сделано | шаг 5 |
-| 4.5 Отдельная папка, оригиналы не меняются | копии в `output/<сессия>/renamed/`, каждая сверяется по SHA-256 | шаг 5 |
-| 4.6 Реестр XLSX и CSV | сделано, все 12 колонок ТЗ и SHA-256, камера, путь, событие | шаг 6 |
-| 4.6 Авторы и дата, если их нет в файле | «Сведения о партии»: подставляются только в строки без данных в самом файле | шаг 6 |
-| 4.7 Статистика | сделано | шаг 6, плитки; лист «Статистика» в XLSX |
-| 6.1 Визуально похожие снимки | сделано: dHash и сверка участков кадра | шаг 3, группы «П-…» |
-| 6.2 Рекомендация лучшего экземпляра | сделано, как подсказка | «★ Рекомендуем оставить» |
-| 6.3 Метаданные: дата, автор, камера | сделано, из EXIF (запасной вариант — IPTC) | крупный просмотр, реестр |
-| 6.4 Категоризация по содержанию | не делалось | — |
-| 6.5 Описание с помощью ИИ | не делалось намеренно: программа не обращается в сеть | — |
-| 6.6 Контрольные суммы SHA-256 | сделано | крупный просмотр, реестр |
-| 6.7 Настройка порогов | сделано, с кнопкой «Пересчитать» | шаг 2 «Настройка порогов проверки», шаг 3 «Строгость» |
-| 6.8 Интерфейс на казахском и русском | сделано: переключатель в шапке; реестр и сообщения в окне запуска — на русском | кнопки «РУС / ҚАЗ» в шапке |
-| Сверх ТЗ | демо-набор одной кнопкой; подсветка зон дефектов поверх снимка; продолжение прошлой работы после перезапуска; открытие папки результатов из интерфейса | шаг 1, крупный просмотр, шапка |
+| 4.1 Batch upload from a folder, file count, progress | done; two ways: folder path or folder picked in the browser | Step 1 |
+| 4.1 Format, size, resolution, original names, preview | done; format is detected by content, previews work for TIFF, 16-bit and CMYK | Steps 2–4 |
+| 4.1 Unreadable files, processing continues on error | done, with a reason per file | Step 2, "Processing error" tile |
+| 4.2 Six defect signs, three categories, reason per photo | done; plus glare and truncated-image detection | Step 2 |
+| 4.2 Advisory nature of the result | stated on the page, in the large view and in the register | Step 2 |
+| 4.3 Exact duplicates, grouping, side-by-side comparison, user picks the copy | done (SHA-256); nothing is deleted automatically | Step 3 |
+| 4.4 View, select, exclude, undo, filter, final selection | done; quick select, keyboard keys, search by name | Step 4 |
+| 4.5 Template, start number, numbering, real extension, preview, clash protection, confirmation | done; template can be built from Fonds / Inventory / File fields | Step 5 |
+| 4.6 Register XLSX and CSV | done: all 12 columns of the brief plus SHA-256, camera, path, event; batch details fill authors and date where the file has none | Step 6 |
+| 4.7 Statistics | done | Step 6 |
+| 6.1 Look-alike photos | done: 64-bit dHash plus a region match for copies with glare or truncation | Step 3 |
+| 6.2 Best-copy recommendation | done, as a hint | Step 3 |
+| 6.3 Metadata: date, author, camera | done (EXIF, IPTC fallback) | large view, register |
+| 6.4 Categorisation by content | not done | — |
+| 6.5 AI-generated description | not done on purpose: the program never goes online | — |
+| 6.6 SHA-256 checksums | done | large view, register |
+| 6.7 Adjustable thresholds | done, with "Recalculate" | Step 2 |
+| 6.8 Kazakh and Russian interface | done, plus English | top-right switch |
 
-## Как устроен анализ качества
+## How the quality check works
 
-Снимок приводится к RGB 8 бит с учётом поворота из EXIF, уменьшается до 1024 точек по длинной стороне
-и переводится в оттенки серого. На этой копии считаются показатели. У каждого два порога: за порогом
-«предупреждение» снимок попадает в категорию «Требует дополнительной проверки», за порогом «дефект» —
-в «Имеет признаки технических недостатков».
+Each photo is converted to 8-bit RGB (EXIF rotation applied), shrunk to 1024 px on the long side and turned to
+greyscale. Metrics are computed on that copy with numpy only (no OpenCV). Each metric has a "warning" threshold
+(category "Needs further review") and a "defect" threshold (category "Shows signs of technical defects").
 
-| Показатель | Что означает | Предупреждение | Дефект |
+| Metric | Meaning | Warning | Defect |
 |---|---|---|---|
-| Средняя яркость, 0–255 | тёмный снимок | меньше 80 | меньше 66 |
-| Доля точек темнее 16 | большая часть кадра почти чёрная | больше 0,40 | больше 0,65 |
-| Средняя яркость, 0–255 | слишком светлый снимок | больше 190 | больше 215 |
-| Доля точек светлее 240 | засветка | больше 0,35 | больше 0,50 |
-| Резкость (дисперсия лапласиана) | размытие | меньше 60 | меньше 20 |
-| Разброс яркости | почти однотонное изображение | меньше 22 | меньше 9 |
-| Доля точек на границах объектов | нет выраженных деталей | меньше 0,020 | меньше 0,004 |
-| Доля кадра под светлым размытым пятном | блик | больше 0,015 | больше 0,03 |
-| Доля кадра снизу, залитая ровным серым | изображение оборвано | больше 0,02 | больше 0,05 |
+| Mean brightness, 0–255 | dark photo | below 80 | below 66 |
+| Share of pixels darker than 16 | mostly black frame | above 0.40 | above 0.65 |
+| Mean brightness, 0–255 | too bright | above 190 | above 215 |
+| Share of pixels brighter than 240 | overexposure | above 0.35 | above 0.50 |
+| Sharpness (variance of the Laplacian) | blur | below 60 | below 20 |
+| Brightness spread | near-uniform image | below 22 | below 9 |
+| Share of pixels on edges | no visible detail | below 0.020 | below 0.004 |
+| Share of the frame under a bright blurred spot | glare | above 0.015 | above 0.03 |
+| Share of the frame at the bottom filled with flat grey | truncated image | above 0.02 | above 0.05 |
 
-Где менять: в интерфейсе — шаг «Анализ», раздел «Настройка порогов проверки», кнопка «Пересчитать»
-(снимки заново не читаются); значения по умолчанию — в `app/config.py`.
+Thresholds can be changed in the interface (Step 2, "Check thresholds") and in `app/config.py`. They were calibrated
+on the organisers' collection — see the log below.
 
-Пороги подобраны на коллекции организаторов: Claude Code собирал контактные листы пограничных снимков,
-просматривал их и правил значения. Что именно менялось и почему — в `docs/claude-code-log.md`.
+## Information security
 
-Дубликаты: точные — по SHA-256 содержимого; похожие — по 64-битному dHash (расстояние Хэмминга до 10)
-и дополнительной сверке участков кадра для копий с бликом или обрывом. Всё написано на numpy, без OpenCV.
+- **No network calls.** No AI services, external APIs or CDNs; fonts are system fonts, the page and scripts live in
+  `web/`. The server listens on `127.0.0.1` only. A test checks that the page has no external addresses.
+- **Originals are never changed.** Source files are opened read-only. Tests compare checksums and modification
+  times of the whole source folder before and after the full cycle.
+- **Results go to a separate folder** `Everyday/output/<date_time>/`; nothing is overwritten: copies are created in
+  "only if the file does not exist" mode and every register is a new file.
+- **Duplicates are never deleted or excluded automatically.** Exclusion is a mark in the session database.
 
-## Информационная безопасность
+## How Claude Code was used
 
-- **Нет сетевых вызовов.** Программа не обращается ни к ИИ-сервисам, ни к внешним API, ни к CDN:
-  шрифты системные, страница и скрипт лежат в папке `web`. Сервер слушает только `127.0.0.1`,
-  с других компьютеров он недоступен. Тест проверяет, что в странице нет внешних адресов.
-- **Оригиналы не изменяются.** Исходные файлы открываются только на чтение, не перемещаются и не удаляются.
-  Тесты сравнивают контрольные суммы и время изменения всех файлов исходной папки до и после полного цикла.
-- **Результаты — в отдельной папке** `Everyday/output/<дата_время>/`: база сессии `session.db`,
-  миниатюры, копии с новыми именами в `renamed/`, реестры. При выборе папки через браузер копии файлов
-  кладутся в `input/` внутри этой же папки.
-- **Ничего не перезаписывается.** Новая сессия — всегда новая папка; копии создаются в режиме «только если
-  файла ещё нет»; каждый реестр пишется отдельным файлом.
-- **Дубликаты не удаляются и не исключаются автоматически.** Исключение из подборки — пометка в базе
-  сессии; файлы остаются на месте.
+All code was written in Claude Code during the hackathon. The important part is that Claude Code checked its own
+output on real data and fixed what it found. Everything is logged in [`docs/claude-code-log.md`](docs/claude-code-log.md)
+(in Russian: what was done → how it was checked → what turned out wrong → what was fixed). Three examples:
 
-## Технологии и сторонние компоненты
+1. **Truncated photos that open without an error (entry 5).** Claude Code built contact sheets of borderline photos
+   from the organisers' collection, looked at them itself and noticed that ten files have a flat grey bottom half.
+   The image library opens them without an error, and the first version rated some of them "no remarks". A new
+   metric and reason were added; later a test on synthetic data caught a false alarm on white PNG margins and the
+   rule was narrowed to grey fill only.
+2. **Look-alike photos (entry 6).** Checking all pairs showed that one dHash threshold is not enough: true pairs
+   with glare are mixed with different photos. A region match was added; its first version merged two different
+   truncated photos because of the identical grey fill — found on the same data and fixed. 51 groups became 60.
+3. **Glare (entry 9).** Claude Code labelled 19 glare photos by hand, wrote a detector and tried 288 parameter sets
+   against those labels: 16 of 19 found, no false alarms on the other 120 photos; the three misses are listed below.
 
-| Компонент | Версия | Для чего | Лицензия |
+### How the work was organised (the human side)
+
+- **One brief, then short iterations.** I gave Claude Code the brief, hard constraints (offline, read-only sources,
+  no stubs) and a step order. It worked step by step: code → tests → commit → push after every step.
+- **Rules in `CLAUDE.md`.** The brief's constraints live in the repository as project rules, so every later change
+  is checked against them.
+- **Verification on real data, multimodally.** Claude Code downloaded the organisers' collection, verified file
+  sizes against Google Drive, and reviewed contact sheets of photos with its own vision before changing thresholds.
+- **Live browser checks.** After each interface change it drove the real page in a built-in browser, took
+  screenshots and looked at them; README screenshots come from those runs.
+- **Parallel subagents.** One subagent built the demo-video pipeline (Playwright recording + Remotion editing) while
+  the main session fixed the product; another, with no context, cloned the repository and followed this README
+  literally as a jury member would.
+- **Independent reviews.** `/code-review` on the frozen code (8 findings, 7 fixed), an external audit by another
+  model (every claim verified against the code before acting), and an automated Windows/Linux run on GitHub Actions
+  that caught an install bug nobody would have seen on macOS.
+- **My part.** I chose the track and case, set priorities, reviewed the interface and the video, asked for the
+  redesign, the English version and the shorter video, and decided what to cut.
+
+## Technologies and third-party components
+
+| Component | Version | Purpose | Licence |
 |---|---|---|---|
-| Python | 3.11+ | язык, `sqlite3`, `hashlib`, `pathlib` | PSF |
-| FastAPI | 0.165.0 | веб-сервер | MIT |
-| Uvicorn | 0.55.0 | запуск сервера | BSD-3-Clause |
-| Starlette, Pydantic | ставятся вместе с FastAPI | основа FastAPI | BSD-3-Clause, MIT |
-| Pillow | 13.0.0 | чтение JPEG, PNG, TIFF, превью, EXIF | MIT-CMU |
-| NumPy | 2.4.6 | расчёт метрик и хэшей | BSD-3-Clause |
-| openpyxl | 3.1.5 | запись XLSX | MIT |
-| python-multipart | 0.0.34 | приём файлов из браузера | Apache-2.0 |
-| pytest | 9.2.0 | тесты | MIT |
+| Python | 3.11+ | language, `sqlite3`, `hashlib`, `pathlib` | PSF |
+| FastAPI | 0.165.0 | web server | MIT |
+| Uvicorn | 0.55.0 | server runner | BSD-3-Clause |
+| Starlette, Pydantic | installed with FastAPI | FastAPI foundation | BSD-3-Clause, MIT |
+| Pillow | 13.0.0 | reading JPEG, PNG, TIFF, previews, EXIF | MIT-CMU |
+| NumPy | 2.4.6 | metrics and hashes | BSD-3-Clause |
+| openpyxl | 3.1.5 | XLSX writing | MIT |
+| python-multipart | 0.0.34 | receiving files from the browser | Apache-2.0 |
+| pytest | 9.2.0 | tests | MIT |
 
-Интерфейс — одна страница на чистых HTML, CSS и JavaScript, без сборки и без библиотек. Готовых шаблонов,
-чужого кода, моделей и датасетов в проекте нет. Тестовая коллекция организаторов в репозиторий не входит;
-проверочный набор создаётся скриптом `tools/make_samples.py`.
+The interface is one page of plain HTML, CSS and JavaScript — no build step, no libraries. There are no templates,
+third-party code, models or datasets in the project. The organisers' collection is not in the repository; the demo
+set is generated by `tools/make_samples.py`. The demo video was assembled outside the repository with Playwright and
+Remotion; its music and sound effects are synthesised by code.
 
-## Как использовался Claude Code
+## Known limitations
 
-Весь код написан в Claude Code за время хакатона. Важнее то, что Claude Code проверял свой результат
-на реальных данных и исправлял найденное. Три примера из `docs/claude-code-log.md`:
+- The quality verdict is advisory and based on technical signs only; it does not judge archival value.
+- Thresholds were calibrated on one collection of 150 archival photos and may need tuning on another.
+- Glare is not always found: 16 of 19 on the organisers' collection.
+- Look-alikes are found when the frame matches. Rotated copies and shots of one scene from different angles are not grouped.
+- A JPEG damaged in the middle so that the decoder neither fails nor paints grey fill is treated as fine.
+- Windows (Python 3.11 and 3.13) and Linux (Python 3.12) were checked automatically on GitHub Actions: install by
+  this README, tests, `run.py` and the full cycle through the server. The last fully green run is commit `f9b350f`.
+  After the review fixes one test of 40 failed on Windows — the test itself picked the wrong session folder; it was
+  fixed, but could not be re-run on Windows because the organisation's GitHub Actions limit ran out. On macOS and
+  Linux all 40 tests pass. The interface was not opened by hand in a browser on Windows.
+- The "Choose folder…" button needs `tkinter`; if the installed Python lacks it, the program says so — paste the
+  path or pick the folder in the browser.
+- The Kazakh translation was made by Claude Code from the Kazakh version of the brief and has not been proofread by
+  a native speaker. The register file and rare input-error messages stay in Russian.
+- Very large collections (tens of thousands of files) were not tested.
 
-1. **Оборванные снимки, которые открываются без ошибки (запись 5).** Claude Code собрал контактный лист
-   пограничных снимков коллекции, посмотрел его и заметил, что у десяти файлов низ кадра залит серым.
-   Библиотека открывает их без ошибки, и первая версия считала часть из них «без замечаний». Добавлена
-   метрика и причина «Нижняя часть кадра не содержит изображения». Позже тест на синтетике показал ложное
-   срабатывание на белых полях PNG — условие сужено до серой заливки.
-2. **Похожие снимки (запись 6).** Проверка всех пар показала, что одного порога по dHash мало: верные
-   пары с бликом идут вперемешку с разными снимками. Добавлена сверка участков кадра. Её первая версия
-   объединяла два разных оборванных снимка из-за одинаковой серой заливки — это найдено на тех же данных
-   и исправлено. Групп похожих стало 60 вместо 51.
-3. **Блик (запись 9).** Claude Code вручную разметил 19 снимков с бликом, написал детектор и перебрал
-   288 сочетаний параметров на этой разметке. Итог: найдено 16 из 19, ложных срабатываний на остальных
-   120 снимках нет; три пропуска записаны в ограничениях.
-
-Также в журнале: исправление порогов резкости и яркости после просмотра снимков (запись 4), ошибка
-с кириллицей в EXIF (запись 2), сверка скачанной коллекции с размерами в Google Drive (запись 3).
-Решения, принятые по ходу, записаны в `docs/decisions.md`.
-
-## Известные ограничения
-
-- Оценка качества — рекомендация по техническим признакам. Она не определяет историческую, культурную
-  или архивную ценность снимка.
-- Пороги подобраны на одной коллекции из 150 архивных снимков. На другой коллекции их, возможно, придётся
-  подстроить — для этого есть настройка в интерфейсе.
-- Блик находится не всегда: на коллекции организаторов 16 из 19. Слабое пятно на светлом фоне пропускается.
-- Похожие снимки находятся, если совпадает кадр. Копия, которая одновременно обрезана и испорчена бликом,
-  может остаться без пары (один такой случай в коллекции организаторов). Снимки одной сцены с разных
-  ракурсов и повёрнутые копии не объединяются.
-- JPEG, повреждённый в середине так, что декодер не выдаёт ошибку и не рисует серую заливку, считается
-  исправным.
-- Казахский перевод интерфейса сделан Claude Code по терминам казахской версии ТЗ и носителем языка
-  не вычитан. Редкие сообщения об ошибках ввода и сам реестр остаются на русском.
-- Автор и дата берутся из EXIF и IPTC. Если в файле их нет, колонки реестра пустые.
-- На macOS проект проверен вручную в браузере (Python 3.11–3.15). На Windows (Python 3.11 и 3.13) и Linux
-  (Python 3.12) он проверялся автоматически на машинах GitHub Actions: установка по этому README, тесты,
-  запуск `run.py` и полный цикл через сервер — см. `.github/workflows/check.yml` в корне репозитория.
-  Последний полностью зелёный прогон на Windows и Linux — коммит `f9b350f` (новый интерфейс, 38 тестов).
-  На следующем коммите с исправлениями по ревью на Windows прошли 39 тестов из 40: упал сам тест, который
-  брал не ту папку сессии; он исправлен, но перепроверить на Windows не удалось — у организации хакатона
-  закончился лимит GitHub Actions. На macOS и Linux все 40 тестов проходят.
-  Руками в браузере на Windows интерфейс не открывался, окно «Выбрать папку…» там не проверялось.
-- Кнопка «Выбрать папку…» открывает системное окно через `tkinter`. Если в установленном Python его нет,
-  программа скажет об этом — путь можно вставить вручную или выбрать папку через браузер.
-- Очень большие коллекции (десятки тысяч файлов) не проверялись: список снимков показывается на одной странице.
-- Для 16-битных и CMYK-файлов превью строится упрощённо, без цветовых профилей.
-
-## Развитие
-
-Что логично делать дальше (в прототипе этого нет, заглушек и нерабочих кнопок тоже нет):
-- запуск двойным щелчком без командной строки (установщик для Windows);
-- резкость по участкам кадра, чтобы портрет с размытым фоном не считался нерезким;
-- поиск повёрнутых копий и снимков одной сцены с разных ракурсов;
-- сравнение экземпляров в масштабе 100 %;
-- описание и рубрикация снимков локальной моделью, без передачи фотографий наружу;
-- выгрузка в формат основной архивной системы.
-
-## Структура
+## Structure
 
 ```
 Everyday/
-  run.py                 запуск: сервер на 127.0.0.1 и открытие браузера
-  requirements.txt       закреплённые версии; requirements-loose.txt — без закрепления
-  app/
-    api.py               сервер и запросы интерфейса
-    analysis.py          чтение изображений, метрики, категории
-    duplicates.py        SHA-256, dHash, группы
-    pipeline.py          обход папки и пакетная обработка
-    rename.py            шаблон, проверка имён, копирование со сверкой
-    registry.py          реестр XLSX/CSV и статистика
-    storage.py           база сессии SQLite
-    config.py            пороги по умолчанию
-    cli.py               запуск без интерфейса
-  web/                   index.html, app.js, styles.css, kz.js (казахский словарь), chevron.svg
-  tests/                 pytest: ядро, сервер, образцы
-  tools/make_samples.py  генератор проверочного набора
-  docs/decisions.md      принятые решения
-  docs/claude-code-log.md  журнал проверок и исправлений
-  docs/demo-video.md     сценарий демо-видео
-  demo.mp4               демо-видео
+  run.py                 start: server on 127.0.0.1 and the browser
+  requirements.txt       pinned versions; requirements-loose.txt — unpinned
+  app/                   api, analysis, duplicates, pipeline, rename, registry, storage, config, cli
+  web/                   index.html, app.js, styles.css, lang.js, kz.js, en.js, chevron.svg
+  tests/                 pytest: core, server, samples
+  tools/make_samples.py  demo-set generator
+  docs/                  decisions.md, claude-code-log.md, demo-video.md, img/
+  demo.mp4               demo video
+  README_RU.md           full Russian README
 ```
