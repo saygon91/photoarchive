@@ -123,9 +123,11 @@ def group_similar(files: list[dict], max_distance: int, extra: int = 8,
 
 
 def best_copy(members: list[dict]) -> int | None:
-    """Подсказка: лучший экземпляр — с наибольшим разрешением, при равенстве — самый резкий."""
+    """Подсказка: лучший экземпляр — без технических замечаний, затем с наибольшим разрешением,
+    при равенстве — самый резкий. Это только рекомендация, выбирает пользователь."""
     ok = [m for m in members if m.get("status") == "ok"]
     if not ok:
         return None
-    return max(ok, key=lambda m: ((m.get("width") or 0) * (m.get("height") or 0),
+    return max(ok, key=lambda m: (-(m.get("category") or 3),
+                                  (m.get("width") or 0) * (m.get("height") or 0),
                                   m.get("sharpness") or 0.0, -m["id"]))["id"]

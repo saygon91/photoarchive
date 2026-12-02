@@ -51,6 +51,7 @@ function toast(text, kind = 'info') {
 async function guard(fn) {
   if (S.busy) return;
   S.busy = true;
+  $('#toast').className = '';
   document.body.classList.add('busy');
   try { await fn(); } catch (e) { toast(e.message, 'error'); } finally {
     S.busy = false;
@@ -356,7 +357,7 @@ function memberCard(g, f) {
   const best = !g.identical && g.best === f.id;
   return `<div class="member ${f.selection}">
     <button class="thumb-btn" data-view="${f.id}" data-list="group" data-group="${g.kind}:${g.number}">${thumb(f)}</button>
-    ${best ? '<div class="best" title="Подсказка: наибольшее разрешение, при равенстве — выше резкость">★ Рекомендуем оставить</div>' : ''}
+    ${best ? '<div class="best" title="Подсказка: экземпляр без замечаний, затем с большим разрешением, затем более резкий">★ Рекомендуем оставить</div>' : ''}
     <div class="m-name" title="${esc(f.rel_path)}">${esc(f.name)}</div>
     <div class="m-meta">${size(f.size)} · ${resolution(f)}${f.status === 'ok' ? ` · резкость ${Math.round(f.sharpness)}` : ''}</div>
     <div>${catBadge(f)} ${selBadge(f)}</div>
@@ -384,6 +385,11 @@ function renderDuplicates() {
       <button class="btn small" data-act="save-distance">Пересчитать</button>
       ${undoButton()}
     </div>
+    <div class="toolbar mass">
+      <span>Групп, где решение ещё не принято: <b>${openGroups()}</b>.</span>
+      <button class="btn small primary" data-act="accept-all" ${openGroups() ? '' : 'disabled'}>★ Принять рекомендации во всех таких группах</button>
+      <span class="muted">В каждой группе останется рекомендованный экземпляр, остальные будут исключены. Действие отменяется одной кнопкой.</span>
+    </div>
     <p class="muted">Строгость: 0 — находить только почти одинаковые снимки; чем больше число (до 32), тем более
       далёкие снимки объединяются в группу.</p>
     ${shown.length ? '' : '<div class="empty">Групп дубликатов не найдено.</div>'}
@@ -403,6 +409,18 @@ function renderDuplicates() {
       </article>`;
     }).join('')}
     ${nextButton('selection', 'Дальше: отбор')}`;
+}
+function openGroups() {
+  const taken = new Set();
+  let count = 0;
+  [...S.groups].sort((a, b) => (a.kind === 'similar' ? 0 : 1) - (b.kind === 'similar' ? 0 : 1)).forEach((g) => {
+    const members = g.members.map((id) => S.byId.get(id)).filter((f) => f && f.status === 'ok');
+    if (members.length < 2 || g.best == null) return;
+    if (members.some((f) => f.selection !== 'none' || taken.has(f.id))) return;
+    members.forEach((f) => taken.add(f.id));
+    count += 1;
+  });
+  return count;
 }
 function undoButton() {
   return `<button class="btn small" data-act="undo" ${S.last ? '' : 'disabled'}
@@ -677,6 +695,13 @@ document.addEventListener('click', (event) => {
         applySnapshot(await api('/api/groups/choose', {
           body: { kind: d.kind, number: Number(d.number), file_id: Number(d.id) } }));
         toast('Экземпляр выбран, остальные экземпляры группы исключены. Действие можно отменить.');
+      });
+    case 'accept-all':
+      if (!window.confirm(`В группах без решения (${openGroups()}) будет оставлен рекомендованный экземпляр, остальные экземпляры будут исключены из подборки. Файлы не удаляются, действие можно отменить. Продолжить?`)) return;
+      return guard(async () => {
+        const data = await api('/api/groups/accept', { method: 'POST' });
+        applySnapshot(data);
+        toast(`Рекомендации приняты в группах: ${data.groups_done}. Действие можно отменить.`);
       });
     case 'compare': return openCompare(d.kind, Number(d.number));
     case 'save-thresholds': return saveThresholds(false);

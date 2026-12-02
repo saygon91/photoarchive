@@ -397,6 +397,32 @@ def choose_copy(payload: dict = Body(...)) -> dict:
     return snapshot(storage)
 
 
+@app.post("/api/groups/accept")
+def accept_recommendations() -> dict:
+    """По команде пользователя: во всех группах, где решений ещё нет, оставить рекомендованный экземпляр.
+
+    Выполняется только по явному нажатию кнопки с подтверждением и отменяется одним действием.
+    """
+    storage = hub.need_ready()
+    files = storage.files()
+    by_id = {f["id"]: f for f in files}
+    changes: dict[int, str] = {}
+    groups_done = 0
+    for group in sorted(build_groups(files), key=lambda g: g["kind"] != "similar"):
+        members = [by_id[i] for i in group["members"] if by_id[i]["status"] == "ok"]
+        if len(members) < 2 or group["best"] is None:
+            continue
+        if any(m["selection"] != "none" or m["id"] in changes for m in members):
+            continue  # в группе уже есть решение пользователя — не трогаем
+        for m in members:
+            changes[m["id"]] = "selected" if m["id"] == group["best"] else "excluded"
+        groups_done += 1
+    if not changes:
+        raise InputError("Нет групп без решения: рекомендации применять не к чему.")
+    storage.set_selection(changes, f"Рекомендации приняты в группах: {groups_done}")
+    return {**snapshot(storage), "groups_done": groups_done}
+
+
 # ---------- 4.4 отбор ----------
 
 ACTIONS = {"select": ("selected", "В подборку"), "exclude": ("excluded", "Исключено"),
