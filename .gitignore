@@ -19,3 +19,9 @@ venv/
 .DS_Store
 *.log
 .claude/settings.local.json
+
+# ФотоАрхив: результаты работы, синтетические образцы и любые фото организаторов
+output/
+samples/
+collection/
+.pytest_cache/

@@ -1,0 +1,8 @@
+# Версии закреплены после установки и проверки 02.12.2026 (Python 3.11).
+fastapi==0.165.0
+uvicorn==0.55.0
+pillow==13.0.0
+numpy==2.4.6
+openpyxl==3.1.5
+python-multipart==0.0.34
+pytest==9.2.0
