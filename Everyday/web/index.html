@@ -3,11 +3,91 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ФотоАрхив</title>
+<title>ФотоАрхив — подготовка фотодокументов к архивному хранению</title>
 <link rel="stylesheet" href="/static/styles.css">
 </head>
 <body>
-<main id="app"><h1>ФотоАрхив</h1><p>Сервер запущен.</p></main>
+<header class="top">
+  <div class="brand">
+    <div class="logo" aria-hidden="true">ФА</div>
+    <div>
+      <h1>ФотоАрхив</h1>
+      <p>Подготовка фотодокументов к архивному хранению</p>
+    </div>
+  </div>
+  <div class="session" id="sessionInfo"></div>
+</header>
+
+<nav class="steps" id="steps" aria-label="Шаги работы">
+  <button data-step="upload"><b>1</b><span>Загрузка</span></button>
+  <button data-step="analysis"><b>2</b><span>Анализ</span></button>
+  <button data-step="duplicates"><b>3</b><span>Дубликаты</span></button>
+  <button data-step="selection"><b>4</b><span>Отбор</span></button>
+  <button data-step="rename"><b>5</b><span>Переименование</span></button>
+  <button data-step="registry"><b>6</b><span>Реестр и статистика</span></button>
+</nav>
+
+<main>
+  <section id="step-upload" class="step">
+    <h2>Шаг 1. Выберите папку с фотографиями</h2>
+    <p class="lead">Программа прочитает все снимки из папки и вложенных папок. Исходные файлы не изменяются,
+      не перемещаются и не удаляются. Все результаты сохраняются в отдельную папку.</p>
+    <div class="cards two">
+      <div class="card">
+        <h3>Папка на этом компьютере</h3>
+        <p>Файлы читаются прямо на месте. Подходит для больших коллекций.</p>
+        <label class="field">Путь к папке
+          <input type="text" id="folderPath" placeholder="Например: C:\Фото\Мероприятие 2025" autocomplete="off" spellcheck="false">
+        </label>
+        <div class="row">
+          <button class="btn" id="pickFolder" type="button">Выбрать папку…</button>
+          <button class="btn primary" id="startScan" type="button">Начать обработку</button>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Выбрать папку в окне браузера</h3>
+        <p>Копии файлов сохранятся в папке результатов, оригиналы не затрагиваются. Браузер спросит
+          разрешение — это копирование внутри компьютера, в интернет ничего не отправляется.</p>
+        <label class="btn primary file-btn">Выбрать папку и начать
+          <input type="file" id="browserFolder" webkitdirectory multiple hidden>
+        </label>
+      </div>
+    </div>
+    <div class="card progress-card" id="progressCard" hidden>
+      <h3 id="progressTitle">Обработка</h3>
+      <div class="bar"><div id="progressBar"></div></div>
+      <p id="progressText" class="big-number"></p>
+    </div>
+    <div class="card done-card" id="doneCard" hidden></div>
+    <div id="sessionsList"></div>
+  </section>
+
+  <section id="step-analysis" class="step" hidden></section>
+  <section id="step-duplicates" class="step" hidden></section>
+  <section id="step-selection" class="step" hidden></section>
+  <section id="step-rename" class="step" hidden></section>
+  <section id="step-registry" class="step" hidden></section>
+</main>
+
+<footer class="foot">
+  Программа работает только на этом компьютере и не обращается в интернет. Исходные файлы не изменяются.
+  Результаты проверки носят рекомендательный характер.
+</footer>
+
+<div class="overlay" id="lightbox" hidden>
+  <button class="x" data-close title="Закрыть (Esc)">×</button>
+  <button class="nav prev" id="lbPrev" title="Предыдущий (←)">‹</button>
+  <div class="lb-image" id="lbImage"></div>
+  <button class="nav next" id="lbNext" title="Следующий (→)">›</button>
+  <aside class="lb-info" id="lbInfo"></aside>
+</div>
+
+<div class="overlay" id="compare" hidden>
+  <button class="x" data-close title="Закрыть (Esc)">×</button>
+  <div class="compare-body" id="compareBody"></div>
+</div>
+
+<div id="toast" role="status" aria-live="polite"></div>
 <script src="/static/app.js"></script>
 </body>
 </html>
