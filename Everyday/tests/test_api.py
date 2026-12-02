@@ -69,7 +69,7 @@ def test_page_and_assets_are_local(server):
     base, _ = server
     status, page = call(base, "/")
     assert status == 200 and "ФотоАрхив".encode() in page
-    for asset in ("/static/app.js", "/static/kz.js", "/static/styles.css"):
+    for asset in ("/static/app.js", "/static/lang.js", "/static/kz.js", "/static/en.js", "/static/styles.css"):
         status, body = call(base, asset)
         assert status == 200
         assert b"http://" not in body and b"https://" not in body  # ни CDN, ни внешних адресов
