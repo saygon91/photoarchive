@@ -146,7 +146,7 @@ def sessions() -> dict:
             if not db.is_file():
                 continue
             try:
-                conn = sqlite3.connect(f"file:{db.as_posix()}?mode=ro", uri=True)
+                conn = sqlite3.connect(db, timeout=2)  # только чтение двух значений
                 total = conn.execute("SELECT COUNT(*) FROM files").fetchone()[0]
                 row = conn.execute("SELECT value FROM meta WHERE key = 'source'").fetchone()
                 conn.close()

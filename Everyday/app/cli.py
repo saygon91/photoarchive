@@ -75,7 +75,7 @@ def analyze(folder: str, out: Path | None = None, details: bool = False) -> dict
 def main(argv: list[str] | None = None) -> int:
     for stream in (sys.stdout, sys.stderr):
         try:
-            stream.reconfigure(encoding="utf-8", errors="replace")
+            stream.reconfigure(errors="replace")  # консоль Windows может не знать знак «×»
         except (AttributeError, ValueError):
             pass
     parser = argparse.ArgumentParser(prog="python -m app.cli", description="ФотоАрхив: анализ папки")

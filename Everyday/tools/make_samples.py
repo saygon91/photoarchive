@@ -181,6 +181,10 @@ def make_samples(out: Path) -> list[tuple[str, str]]:
 
 
 def main() -> int:
+    try:
+        sys.stdout.reconfigure(errors="replace")  # консоль Windows может не знать знак «×»
+    except (AttributeError, ValueError):
+        pass
     out = Path(sys.argv[1]).expanduser() if len(sys.argv) > 1 else ROOT / "samples"
     notes = make_samples(out)
     print(f"Создано файлов: {len(notes)}")

@@ -30,6 +30,11 @@ def free_port(first: int = FIRST_PORT, tries: int = 20) -> int:
 
 
 def main() -> int:
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(errors="replace")  # консоль Windows может не знать отдельные знаки
+        except (AttributeError, ValueError):
+            pass
     if sys.version_info < (3, 10):
         raise SystemExit("Нужен Python 3.10 или новее. Сейчас: " + sys.version.split()[0])
     try:
