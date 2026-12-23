@@ -8,8 +8,7 @@ A local, offline tool that prepares photo documents for archival storage:
 load a collection → technical quality check → duplicates → selection → rename by template →
 XLSX/CSV register → statistics.
 
-**Demo video:** [demo.mp4](demo.mp4) — under 90 seconds, English captions, no voice-over. The screen is recorded
-automatically from the real interface on the organisers' collection; every number in the captions comes from that run.
+The demo video is not in this public copy: it was recorded on the organisers' photo collection.
 
 ![Step 2. Analysis](docs/img/en-02-analysis.jpg)
 
@@ -235,6 +234,5 @@ Everyday/
   tests/                 pytest: core, server, samples
   tools/make_samples.py  demo-set generator
   docs/                  decisions.md, claude-code-log.md, demo-video.md, img/
-  demo.mp4               demo video
   README_RU.md           full Russian README
 ```

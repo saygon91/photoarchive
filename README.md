@@ -11,7 +11,6 @@ Each project lives in a folder named after its track and has its own README.
 
 - English README: [Everyday/README.md](Everyday/README.md)
 - Русская версия: [Everyday/README_RU.md](Everyday/README_RU.md)
-- Demo video (English captions): [Everyday/demo.mp4](Everyday/demo.mp4)
 
 ## Quick start
 
